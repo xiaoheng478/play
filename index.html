@@ -4272,5 +4272,9 @@ let brokePrompted = false;
   window.addEventListener("load", function () { setTimeout(function () { send({ kind: "boot" }); }, 600); });
 })();
 </script>
+<script>
+/* 匿访问统计（只记录页面/地区/设备，不存 IP） */
+(function(){function send(){try{var k='heng_vid',v=localStorage.getItem(k);if(!v){v=(Math.random().toString(36)+Math.random().toString(36)).replace(/[^a-z0-9]/g,'').slice(0,16);localStorage.setItem(k,v);}var d={v:v,p:'play',r:document.referrer||'',l:navigator.language||'',s:(window.screen?(screen.width+'x'+screen.height):''),tz:(function(){try{return new Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch(e){return '';}})()};var b=btoa(unescape(encodeURIComponent(JSON.stringify(d)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');var i=new Image();i.referrerPolicy='no-referrer';i.src='https://casino-telemetry.3300671044.workers.dev/pv?d='+b;}catch(e){}}if(document.readyState==='complete'){setTimeout(send,1200);}else{window.addEventListener('load',function(){setTimeout(send,1200);});}})();
+</script>
 </body>
 </html>
