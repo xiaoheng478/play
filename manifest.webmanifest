@@ -2,7 +2,7 @@
   "name": "珩の虚拟娱乐城",
   "short_name": "珩娱乐城",
   "description": "零依赖虚拟积分娱乐城：生存模式、六步踩地雷、四大街机，随机赔率",
-  "id": "/neon-virtual-casino/",
+  "id": "/play/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
