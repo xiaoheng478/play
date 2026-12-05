@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<meta name="referrer" content="no-referrer">
+<script>/* 防套壳：被别人用 iframe 嵌进自己网站时直接跳出 */if (self !== top) { try { top.location.href = self.location.href; } catch (e) { document.documentElement.style.display = 'none'; } }</script>
+
         <meta name="theme-color" content="#070b14">
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1312,8 +1315,6 @@
         }
         .wr-btn.active { background: linear-gradient(135deg, #fbbf24, #ea580c); color: #1a1206; border-color: #fbbf24; }
     </style>
-<script charset="UTF-8" id="LA_COLLECT" src="https://sdk.51.la/js-sdk-pro.min.js"></script>
-<script>LA.init({id:"3S211TwFZ7iz5oft",ck:"3S211TwFZ7iz5oft",autoTrack:true})</script>
 </head>
 <body>
     <div class="disclaimer-banner">
@@ -4217,7 +4218,7 @@ let brokePrompted = false;
 <script>
 /* 匿名数据上报（合规版）：只上报匿名设备号 + 每局流水 + 错误日志，不含 IP/位置/个人信息 */
 (function () {
-  const ENDPOINT = "https://casino-telemetry.3300671044.workers.dev/evt";
+  const ENDPOINT = "";   // 外部上报已停用（该域名在国内不可达），改为纯本地记录
   const VID_KEY = "neon_vid";
   const BUG_KEY = "neon_buglog";
   function vid() {
@@ -4236,21 +4237,13 @@ let brokePrompted = false;
     } catch (e) { return ""; }
   }
   function send(payload) {
-    const body = JSON.stringify(Object.assign({ vid: vid(), ua: navigator.userAgent.slice(0, 180) }, ctx(), payload));
-    // ① 图片信标：GET 请求，不触发 CORS 预检，微信/旧浏览器/被拦截的 PWA 都能发出去
-    var done = false;
-    function fallback() {                       // 只有图片信标真的失败才补发，避免重复上报
-      if (done) return; done = true;
-      try {
-        fetch(ENDPOINT, { method: "POST", body: body, headers: { "Content-Type": "text/plain;charset=UTF-8" }, keepalive: true }).catch(function () {});
-      } catch (e) {}
-    }
+    // 只做本地留痕：统计统一走 51LA，不再向不可达的域名发请求
     try {
-      var im = new Image();
-      im.onload = function () { done = true; };
-      im.onerror = fallback;
-      im.src = ENDPOINT + "?d=" + encodeURIComponent(b64url(body)) + "&r=" + Math.random();
-    } catch (e) { fallback(); }
+      const key = "neon_trace";
+      const arr = JSON.parse(localStorage.getItem(key) || "[]");
+      arr.unshift(Object.assign({ t: Date.now() }, ctx(), payload));
+      localStorage.setItem(key, JSON.stringify(arr.slice(0, 50)));
+    } catch (e) {}
   }
   function saveBug(entry) {
     try { const arr = JSON.parse(localStorage.getItem(BUG_KEY) || "[]"); arr.unshift(entry); localStorage.setItem(BUG_KEY, JSON.stringify(arr.slice(0, 30))); } catch (e) {}
