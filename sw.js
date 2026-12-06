@@ -1,5 +1,5 @@
 /* 珩の虚拟娱乐城 · 离线缓存 */
-const CACHE = "heng-casino-v6";
+const CACHE = "heng-casino-v7";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {

@@ -729,6 +729,24 @@ radial-gradient(circle at 88% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 42%)
 </div>
 </div>
 </div>
+<div id="pauseOverlay" class="modal-backdrop hidden" style="z-index:9800;">
+<div class="modal-box" style="max-width:360px; text-align:center;">
+<div style="font-size:38px; margin-bottom:6px;">⏸</div>
+<h3 style="font-size:18px; font-weight:900; margin-bottom:8px;">游戏已暂停</h3>
+<p style="font-size:12.5px; color:#94a3b8; line-height:1.75; margin-bottom:14px;">
+生存计时已暂停，街机区已锁定。休息一下，准备好再回来。
+</p>
+<button id="resumePauseBtn" class="action-big-btn" style="background:linear-gradient(135deg,#38bdf8,#22d3ee); color:#06283d;">▶️ 继续游戏</button>
+</div>
+</div>
+<div id="rgModal" class="modal-backdrop hidden" style="z-index:9900;">
+<div class="modal-box" style="max-width:400px; text-align:center;">
+<div style="font-size:38px; margin-bottom:6px;">🛑</div>
+<h3 id="rgTitle" style="font-size:18px; font-weight:900; margin-bottom:8px; color:#fbbf24;">休息一下</h3>
+<p id="rgBody" style="font-size:12.5px; color:#94a3b8; line-height:1.75; margin-bottom:14px;"></p>
+<button id="rgCloseBtn" class="action-big-btn" style="background:linear-gradient(135deg,#38bdf8,#22d3ee); color:#06283d;">知道了</button>
+</div>
+</div>
 <script>
 (function () {
 "use strict";
@@ -4516,24 +4534,6 @@ navigator.serviceWorker.register("./sw.js").catch(() => {});
 });
 }
 </script>
-<div id="pauseOverlay" class="modal-backdrop hidden" style="z-index:9800;">
-<div class="modal-box" style="max-width:360px; text-align:center;">
-<div style="font-size:38px; margin-bottom:6px;">⏸</div>
-<h3 style="font-size:18px; font-weight:900; margin-bottom:8px;">游戏已暂停</h3>
-<p style="font-size:12.5px; color:#94a3b8; line-height:1.75; margin-bottom:14px;">
-生存计时已暂停，街机区已锁定。休息一下，准备好再回来。
-</p>
-<button id="resumePauseBtn" class="action-big-btn" style="background:linear-gradient(135deg,#38bdf8,#22d3ee); color:#06283d;">▶️ 继续游戏</button>
-</div>
-</div>
-<div id="rgModal" class="modal-backdrop hidden" style="z-index:9900;">
-<div class="modal-box" style="max-width:400px; text-align:center;">
-<div style="font-size:38px; margin-bottom:6px;">🛑</div>
-<h3 id="rgTitle" style="font-size:18px; font-weight:900; margin-bottom:8px; color:#fbbf24;">休息一下</h3>
-<p id="rgBody" style="font-size:12.5px; color:#94a3b8; line-height:1.75; margin-bottom:14px;"></p>
-<button id="rgCloseBtn" class="action-big-btn" style="background:linear-gradient(135deg,#38bdf8,#22d3ee); color:#06283d;">知道了</button>
-</div>
-</div>
 <div id="rewardModal" class="modal-backdrop hidden" style="z-index:9999;">
 <div class="modal-box">
 <div class="modal-head">
