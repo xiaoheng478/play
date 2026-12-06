@@ -3256,6 +3256,8 @@ function cyRenderShops() {
     else if (c.shops.length < CY_MAX_SHOPS) html += '<button class="cy-btn off wide" data-a="openpick" style="margin-top:4px;">🔒 已满 ' + c.shops.length + ' / ' + allowed + '，先提升阶段</button>';
     else html += '<button class="cy-btn off wide" data-a="openpick" style="margin-top:4px;">🔒 已达 4 家上限</button>';
   }
+  const advS = state.mode === "survival";
+  html += '<button class="cy-btn ' + (advS ? "off" : "pri") + ' wide" data-a="adv" style="margin-top:8px;">' + (advS ? "生存模式 · 每天自动结算" : "⏭ 经营一天（结算全部店铺）") + '</button>';
   html += '<div class="cy-tip" style="margin-top:10px;">点店铺卡片进入内部管理：定价、采购、员工、升级、装修、设备维护。</div>';
   document.getElementById("cityBody").innerHTML = html;
 }
