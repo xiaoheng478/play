@@ -1080,6 +1080,37 @@ state.schema = SAVE_SCHEMA;
 if (state.mode) { state.slots[state.mode] = null; saveState(); }
 console.log("save-migrated-v" + fromSchema + "-to-v5");
 }
+/* 旧版产业资产结清：必须在 biz 字段被擦掉之前就折价入账，
+   否则「开过店但从没进过商业帝国页」的玩家会凭空丢掉旧资产（v4 迁移回归 bug）。 */
+try {
+if (state.__legacyBiz && state.mode) {
+const lb = state.__legacyBiz;
+let base = 0;
+if (Array.isArray(lb.units)) {
+lb.units.forEach(function (u) { base += Math.max(0, Math.round(num(u && u.cost, 0, 0, 1e12))); });
+} else if (lb.units && typeof lb.units === "object") {
+base = Math.max(0, Math.round(num(lb.totalInvest, 0, 0, 1e12)));
+} else {
+base = Math.max(0, Math.round(num(lb.totalInvest, 0, 0, 1e12)));
+}
+const refund = Math.round(base * 0.7);
+const cc = state.city && typeof state.city === "object" ? state.city : {};
+if (refund > 0 && !cc.legacyPaid) {
+const r = changeMoney(refund, "other", "旧版六产业资产折价转入（70%）", "legacy");
+if (r && r.ok) {
+cc.legacyPaid = 1;
+cc.migrated = 1;
+state.city = cc;
+saveState();
+console.log("legacy-biz-refund", refund);
+}
+} else if (refund <= 0) {
+cc.migrated = 1;
+state.city = cc;
+}
+state.__legacyBiz = null;
+}
+} catch (e) { console.warn("legacy-biz-skip", e && e.message); }
 } catch (e) {
 /* 存档损坏：保留原数据不动，本次按默认状态开局，避免误删用户进度 */
 }
@@ -1818,6 +1849,7 @@ b.classList.toggle("active", Number(b.dataset.bet) === val);
 });
 }
 function spinSlot() {
+if (pauseGuard()) return;
 if (isSlotSpinning) return;
 if (slotBet <= 0 || state.balance < slotBet) {
 setTicker("虚拟积分不足！可点击「向银行贷款」或「重置初始化」。", "#fb7185");
@@ -1974,6 +2006,7 @@ b.classList.toggle("active", Number(b.dataset.bet) === val);
 });
 }
 function spinWheelGame() {
+if (pauseGuard()) return;
 if (isWheelSpinning) return;
 if (wheelBet <= 0 || state.balance < wheelBet) {
 setTicker("虚拟积分不足！请先申请贷款或重置初始化。", "#fb7185");
@@ -2116,6 +2149,7 @@ b.classList.toggle("active", Number(b.dataset.bet) === val);
 });
 }
 function startHorseRace() {
+if (pauseGuard()) return;
 if (isHorseRacing) return;
 if (horseBet <= 0 || state.balance < horseBet) {
 setTicker("虚拟积分不足！请先申请贷款或重置初始化。", "#fb7185");
@@ -2245,6 +2279,7 @@ requestAnimationFrame(loopPlinko);
 }
 let plinkoDropping = false;
 function dropBalls(count) {
+if (pauseGuard()) return;
 if (plinkoDropping) { setTicker("弹珠正在发射中，稍等一下再连发。", "#fbbf24"); return; }
 const cost = plinkoBet * count;
 if (plinkoBet <= 0 || state.balance < cost) {
@@ -2564,6 +2599,7 @@ cashBtn.textContent = "💰 收手兑现 (1.00x)";
 }
 }
 function startMines() {
+if (pauseGuard()) return;
 if (minesActive) {
 setTicker("这一轮还没结算，继续往前走或点「收手兑现」。", "#fbbf24");
 return;
@@ -4200,6 +4236,11 @@ renderSurvivalHud();
 if (Date.now() >= state.dayDeadline) endSurvivalDay();
 }
 let uiPaused = false;
+function pauseGuard() {
+if (!uiPaused) return false;
+setTicker("⏸ 已暂停：点弹窗里的「继续游戏」再下注。", "#fbbf24");
+return true;
+}
 function maybePromptBroke() {
 if (state.mode !== "survival" || state.survivalEnded) return;
 if (state.brokePrompted) return;
@@ -4451,27 +4492,37 @@ closeModal("homeMenuModal");
 setTicker("继续当前牌桌。", "#34d399");
 };
 document.getElementById("resumeGameBtn").onclick = resumeSavedGame;
-const pauseBtn = document.getElementById("pauseGameBtn");
-if (pauseBtn) pauseBtn.onclick = () => {
+/* 暂停 / 继续 / 连败弹窗：改为「顺序无关」的委托绑定。
+   历史 bug：弹窗 DOM 若晚于脚本渲染，getElementById 为 null，up 绑定被静默跳过，按钮点了没反应。 */
+function doPauseGame() {
 uiPaused = true;
 pauseSurvivalClock();
 openModal("pauseOverlay");
+if (typeof renderSurvivalHud === "function") { try { renderSurvivalHud(); } catch (err) {} }
 setTicker("⏸ 游戏已暂停（生存计时已停，街机区已锁定）。", "#94a3b8");
-};
-const resumePauseBtn = document.getElementById("resumePauseBtn");
-if (resumePauseBtn) resumePauseBtn.onclick = () => {
+}
+function doResumeGame() {
 closeModal("pauseOverlay");
 uiPaused = false;
 if (state.mode === "survival" && !state.survivalEnded && isOnTable()) resumeSurvivalClock();
+if (typeof renderSurvivalHud === "function") { try { renderSurvivalHud(); } catch (err) {} }
 setTicker("▶️ 继续游戏。", "#34d399");
-};
-const rgCloseBtn = document.getElementById("rgCloseBtn");
-if (rgCloseBtn) rgCloseBtn.onclick = () => {
+}
+function doCloseRg() {
 closeModal("rgModal");
 const po = document.getElementById("pauseOverlay");
 uiPaused = !!(po && !po.classList.contains("hidden"));
 if (!uiPaused && state.mode === "survival" && !state.survivalEnded && isOnTable()) resumeSurvivalClock();
-};
+if (typeof renderSurvivalHud === "function") { try { renderSurvivalHud(); } catch (err) {} }
+}
+document.addEventListener("click", (ev) => {
+const el = ev.target;
+const hit = el && el.closest ? el.closest("#pauseGameBtn,#resumePauseBtn,#rgCloseBtn") : null;
+if (!hit) return;
+if (hit.id === "pauseGameBtn") { doPauseGame(); }
+else if (hit.id === "resumePauseBtn") { doResumeGame(); }
+else if (hit.id === "rgCloseBtn") { doCloseRg(); }
+}, true);
 addMaxLossNotes();
 document.getElementById("openModeBtn").onclick = () => {
 playTone(520, "sine", 0.06, 0.05);
@@ -4529,8 +4580,22 @@ cityBoot();
 </script>
 <script>
 if ("serviceWorker" in navigator) {
+const hadController = !!navigator.serviceWorker.controller;
 window.addEventListener("load", () => {
-navigator.serviceWorker.register("./sw.js").catch(() => {});
+navigator.serviceWorker.register("./sw.js").then((reg) => {
+try { reg.update(); } catch (err) {}
+}).catch(() => {});
+});
+/* 新版本 Service Worker 接管后自动重载一次：避免玩家一直看到旧版页面（旧版按钮点了没反应） */
+let swReloaded = false;
+navigator.serviceWorker.addEventListener("controllerchange", () => {
+if (!hadController || swReloaded) return;
+let once = "0";
+try { once = sessionStorage.getItem("sw_reload_once") || "0"; } catch (err) {}
+if (once === "1") return;
+try { sessionStorage.setItem("sw_reload_once", "1"); } catch (err) {}
+swReloaded = true;
+location.reload();
 });
 }
 </script>
