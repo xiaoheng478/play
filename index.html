@@ -4584,7 +4584,7 @@ if ("serviceWorker" in navigator) {
 const hadController = !!navigator.serviceWorker.controller;
 window.addEventListener("load", () => {
 navigator.serviceWorker.register("./sw.js").then((reg) => {
-try { reg.update(); } catch (err) {}
+if (reg && typeof reg.update === "function") { const p = reg.update(); if (p && p.catch) p.catch(() => {}); }
 }).catch(() => {});
 });
 /* 新版本 Service Worker 接管后自动重载一次：避免玩家一直看到旧版页面（旧版按钮点了没反应） */
