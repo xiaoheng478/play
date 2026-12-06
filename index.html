@@ -3295,6 +3295,11 @@ function cyRenderFin() {
   }
 
   const list = (state.transactions || []).slice(0, 24);
+  const hasBak = (function () { try { return !!localStorage.getItem(SAVE_BAK_KEY); } catch (e) { return false; } })();
+  html += '<div class="cy-panel"><div class="cy-h">存档与备份</div>' +
+    '<div class="cy-sub">存档版本 schema ' + (state.schema || SAVE_SCHEMA) + ' · 双模式独立保存（自由 / 生存各自钱包与店铺）· 数据以存档槽为准。</div>' +
+    '<button class="cy-btn' + (hasBak ? "" : " off") + ' wide" style="height:34px;margin-top:8px;font-size:11.5px;" data-a="restore">' + (hasBak ? "从升级前自动备份恢复" : "无可用备份") + '</button>' +
+    '<div class="cy-sub" style="margin-top:6px;color:#7d93a1;">备份在首次升级到 v4 时自动写入，恢复后需二次确认，随后页面会自动重载。</div></div>';
   html += '<div class="cy-panel"><div class="cy-h"><span>交易流水</span><span style="font-size:10px;font-weight:700;color:#7d93a1;">' + (state.transactions || []).length + ' 笔</span></div>';
   if (!list.length) html += '<div class="cy-sub">还没有交易记录。先去博彩或开一天店。</div>';
   else {
@@ -3484,6 +3489,15 @@ function cyOpenPick() {
 }
 function cyClosePick() { document.getElementById("cityPickSheet").classList.add("hidden"); }
 
+function cyRestoreBackup() {
+  let raw = null;
+  try { raw = localStorage.getItem(SAVE_BAK_KEY); } catch (e) { raw = null; }
+  if (!raw) return cyToast("没有可用备份");
+  if (!cyConfirm("restore", "确认用升级前的备份覆盖当前存档？当前进度会丢失")) return;
+  try { localStorage.setItem(STORAGE_KEY, raw); } catch (e) { return cyToast("恢复失败：" + (e && e.message ? e.message : "写入错误")); }
+  cyToast("备份已恢复，正在重新载入…");
+  setTimeout(function () { location.reload(); }, 700);
+}
 function cyOpen() {
   cyMigrateLegacyBiz();
   document.getElementById("cityModal").classList.remove("hidden");
@@ -3531,6 +3545,7 @@ function cityBoot() {
     else if (a === "fixall") cyFixMachine(u, "");
     else if (a === "updev") cyUpDevice(u, i);
     else if (a === "mach") cyAddMachine(u);
+    else if (a === "restore") cyRestoreBackup();
     else if (a === "open") cyToggleOpen(u);
   });
   const closeBtn = document.getElementById("cityClose");
