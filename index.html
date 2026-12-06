@@ -119,7 +119,7 @@ radial-gradient(circle at 88% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 42%)
 <div class="stat-box rose">
 <div class="stat-label">
 <span>💳 银行负债</span>
-<span id="interestTag" class="tag-mini tag-interest hidden">+10%息</span>
+<span id="interestTag" class="tag-mini tag-interest hidden">+15%息</span>
 </div>
 <div id="debtDisplay" class="stat-value val-rose">0</div>
 </div>
@@ -149,6 +149,9 @@ radial-gradient(circle at 88% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 42%)
 <button id="soundToggleBtn" class="btn-pill btn-sound" title="开关合成音效">
 <span id="soundIcon">🔊</span>
 </button>
+<button id="pauseGameBtn" class="btn-pill btn-sound" title="暂停游戏（暂停生存计时并锁定街机区）">
+<span>⏸ 暂停</span>
+</button>
 <button id="openModeBtn" class="btn-pill btn-sound" title="切换模式 / 重新开局">
 <span>🎭</span>
 </button>
@@ -169,7 +172,7 @@ radial-gradient(circle at 88% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 42%)
 <div id="survivalHud" class="survival-hud hidden">
 <div class="sh-item">💀 第 <strong id="shDay">1</strong> 天</div>
 <div class="sh-item">🎯 今日目标 <strong id="shTarget">2,000</strong> 币</div>
-<div class="sh-item">📊 净资产 <strong id="shNetWorth">500</strong> 币</div>
+<div class="sh-item">📊 达标净额（现金） <strong id="shNetWorth">500</strong> 币</div>
 <div class="sh-item">⏳ 剩余 <strong id="shTimer">05:00</strong></div>
 <button id="nextDayBtn" class="next-day-btn" disabled title="余额达到今日目标后可提前进入下一天">⏭ 下一天</button>
 <div class="sh-bar"><div id="shProgress"></div></div>
@@ -177,7 +180,7 @@ radial-gradient(circle at 88% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 42%)
 <div class="main-grid">
 <div>
 <div id="winRatePanel" class="winrate-panel hidden">
-<div class="wr-title">🎛 自由模式 · 自定义中奖率（生存模式锁定为真实赌场水平）</div>
+<div class="wr-title">🎛 自定义中奖率（已停用）· 五大玩法已改为固定概率（理论返奖率 92–96%），本面板不再影响开奖</div>
 <div class="wr-btns">
 <button class="wr-btn active" data-wr="0">默认</button>
 <button class="wr-btn" data-wr="0.5">50%</button>
@@ -195,8 +198,8 @@ radial-gradient(circle at 88% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 42%)
 <section id="panel-slot" class="game-card">
 <div class="game-header">
 <div>
-<h2 class="game-title">🎰 皇家高爆老虎机 <span class="badge-high-win">中奖率 · 赔率每局随机</span></h2>
-<p class="game-desc">三连最高 30 倍头奖（💎💎💎）。中奖率按真实老虎机放宽 20% 设定：约 30% 出奖（两连 26.6% / 三连 3.4%）。</p>
+<h2 class="game-title">🎰 皇家高爆老虎机 <span class="badge-high-win">固定概率 · 理论返奖率约 95.9%</span></h2>
+<p class="game-desc">三连最高 30 倍头奖（💎💎💎）。固定概率：三连 3.4% / 两连 26.6%（合计约 30% 出奖），按下方赔付表固定倍率结算（倍率 = 总返还倍率），结果先定后播动画。</p>
 </div>
 <button id="togglePaytableBtn" class="chip-btn" style="color:#fbbf24; border:1px solid rgba(251,191,36,0.35);">
 📜 赔率表
@@ -237,8 +240,8 @@ radial-gradient(circle at 88% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 42%)
 <section id="panel-wheel" class="game-card hidden">
 <div class="game-header">
 <div>
-<h2 class="game-title">🎡 超级幸运大转盘 <span class="badge-high-win">扇区权重每局随机 · 最高 15x</span></h2>
-<p class="game-desc">8 个扇区里「谢谢参与」占比最高（约 59%），其余 7 个为派彩区，整体返奖率约 97%。</p>
+<h2 class="game-title">🎡 超级幸运大转盘 <span class="badge-high-win">固定权重 · 理论返奖率约 94.5% · 最高 15x</span></h2>
+<p class="game-desc">8 个扇区按固定千分权重抽奖：「谢谢参与」60.5% 概率为 0x，其余 7 个为派彩区，整体理论返奖率约 94.5%。各扇区真实概率见下方公示，画布扇区面积与权重成正比。</p>
 </div>
 </div>
 <div class="wheel-layout">
@@ -256,17 +259,17 @@ radial-gradient(circle at 88% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 42%)
 </div>
 <div>
 <div id="wheelStatusText" class="status-screen">
-7/8 高胜率扇区已就绪，点击旋转赢取暴击！
+扇区权重固定（0x 占 60.5%），点击旋转开始！
 </div>
 <div class="wheel-sectors-grid">
-<div class="sector-tag" style="color:#fda4af; border:1px solid rgba(244,63,94,0.4);">谢谢 0x</div>
-<div class="sector-tag" style="color:#6ee7b7;">1.5x</div>
-<div class="sector-tag" style="color:#7dd3fc;">2x</div>
-<div class="sector-tag" style="color:#7dd3fc;">2x</div>
-<div class="sector-tag" style="color:#d8b4fe;">3x</div>
-<div class="sector-tag" style="color:#fdba74;">5x</div>
-<div class="sector-tag" style="color:#f9a8d4;">8x</div>
-<div class="sector-tag" style="color:#fde047; border:1px solid rgba(251,191,36,0.5);">15x 大奖</div>
+<div class="sector-tag" style="color:#fda4af; border:1px solid rgba(244,63,94,0.4);">谢谢 0x · 60.5%</div>
+<div class="sector-tag" style="color:#6ee7b7;">1.5x · 15.5%</div>
+<div class="sector-tag" style="color:#7dd3fc;">2x · 9.7%</div>
+<div class="sector-tag" style="color:#7dd3fc;">2x · 6.8%</div>
+<div class="sector-tag" style="color:#d8b4fe;">3x · 2.9%</div>
+<div class="sector-tag" style="color:#fdba74;">5x · 2.9%</div>
+<div class="sector-tag" style="color:#f9a8d4;">8x · 1.5%</div>
+<div class="sector-tag" style="color:#fde047; border:1px solid rgba(251,191,36,0.5);">15x 大奖 · 0.2%</div>
 </div>
 <div class="bet-bar">
 <span class="bet-label">下注：</span>
@@ -287,8 +290,8 @@ radial-gradient(circle at 88% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 42%)
 <section id="panel-horse" class="game-card hidden">
 <div class="game-header">
 <div>
-<h2 class="game-title">🐎 霓虹极速赛马场 <span class="badge-high-win">最高 8.0x 爆冷赔率</span></h2>
-<p class="game-desc">点击选择看好的冠军赛马，赛道全程自带随机「🔥氮气冲刺」与反超悬念！</p>
+<h2 class="game-title">🐎 霓虹极速赛马场 <span class="badge-high-win">5 匹赛马 · 胜率赔率赛前公示 · 最高 11.75x</span></h2>
+<p class="game-desc">5 匹赛马胜率固定（34% / 26% / 19% / 13% / 8%），赔率 = 0.94 ÷ 胜率，赛前公示、结算不浮动。冠军开赛前已按胜率抽定，「🔥氮气冲刺」与反超只是动画表演，不改变赛果。</p>
 </div>
 </div>
 <div id="horseStatusText" class="status-screen">
@@ -315,8 +318,8 @@ radial-gradient(circle at 88% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 42%)
 <section id="panel-plinko" class="game-card hidden">
 <div class="game-header">
 <div>
-<h2 class="game-title">🔮 幸运弹珠台 (Plinko) <span class="badge-high-win">100% 保底盈利 1.2x</span></h2>
-<p class="game-desc">底部 9 个槽位全员盈利（中间 1.2x 保底，两侧直冲 10x 头奖），支持多球同屏狂热连发！</p>
+<h2 class="game-title">🔮 幸运弹珠台 (Plinko) <span class="badge-high-win">固定落点分布 · 理论返奖率约 94.5%</span></h2>
+<p class="game-desc">落点开赛前按二项分布固定概率抽定再演物理落点：中间槽概率最高但只有 0.3x（低于本金），两侧最高 8x。倍率 = 总返还倍率，支持多球同屏连发。</p>
 </div>
 <span style="font-size:12px; color:#94a3b8;">场上弹珠: <strong id="activeBallsCount" style="color:#22d3ee;">0</strong></span>
 </div>
@@ -326,7 +329,7 @@ radial-gradient(circle at 88% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 42%)
 </div>
 <div>
 <div id="plinkoStatusText" class="status-screen" style="color:#22d3ee;">
-底部槽位 [10x - 5x - 2.5x - 1.5x - 1.2x] 稳赚不赔！
+底部槽位倍率 [8x - 3x - 1.5x - 0.65x - 0.3x - 0.65x - 1.5x - 3x - 8x]，中间概率最高、倍率最低，落点按固定概率分布。
 </div>
 <div class="bet-bar">
 <span class="bet-label">单球面值：</span>
@@ -351,8 +354,8 @@ radial-gradient(circle at 88% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 42%)
 <section id="panel-mines" class="game-card hidden">
 <div class="game-header">
 <div>
-<h2 class="game-title">🧨 踩地雷 · 六步生死路 <span class="badge-high-win">6 格 · 1 雷 · 最高 5.6x</span></h2>
-<p class="game-desc">一条路只有 6 格，全路只埋 1 颗雷。每安全过一格倍数往上跳：1.15x → 1.45x → 1.9x → 2.85x → 5.6x，随时可收手兑现；踩到雷本金全损。</p>
+<h2 class="game-title">🧨 踩地雷 · 六步生死路 <span class="badge-high-win">6 格 · 1 雷 · 最高 5.64x · 每步返奖率 94%</span></h2>
+<p class="game-desc">一条路只有 6 格，全路只埋 1 颗雷。倍率按公式 0.94 × 6/(6−k) 生成：走过 1~5 格依次 1.13x → 1.41x → 1.88x → 2.82x → 5.64x，每个收手点理论返奖率 94.0%。最多安全走 5 步，第 6 格必有雷，随时可收手兑现；踩到雷本金全损。</p>
 </div>
 <span id="minesMultLabel" class="chip-btn" style="color:#fbbf24; border:1px solid rgba(251,191,36,0.35);">当前 1.00x</span>
 </div>
@@ -380,12 +383,12 @@ radial-gradient(circle at 88% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 42%)
 <aside class="sidebar-col">
 <div class="side-card cyan-border">
 <div class="side-header">
-<h3 class="side-title" style="color:#22d3ee;">🤝 放贷收息追踪 (50%~90% 利息)</h3>
+<h3 class="side-title" style="color:#22d3ee;">🤝 放贷收息追踪 (2%~10% 利息)</h3>
 <button id="sideNewLendBtn" class="btn-mini-cyan">+ 放款赚息</button>
 </div>
 <div id="sidebarLendList" class="lend-list-scroll">
 <div style="text-align:center; color:#64748b; font-size:12px; padding:16px 8px;">
-暂无对外放贷合同，点击「放贷赚利息」借出闲钱，利息 50%~90%，档位越高周期越长！
+暂无对外放贷合同，点击「放贷赚利息」借出闲钱，利息 2%~10%，利率越高违约风险越高！
 </div>
 </div>
 </div>
@@ -400,6 +403,12 @@ radial-gradient(circle at 88% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 42%)
 </div>
 </div>
 </div>
+<div class="side-card">
+<div class="side-header">
+<h3 class="side-title">📈 玩法统计 · 实际返奖率</h3>
+</div>
+<div id="statsPanel" style="font-size:12px; line-height:1.9; color:#cbd5e1;">暂无统计，先玩一局吧。</div>
+</div>
 </aside>
 </div>
 </div>
@@ -407,7 +416,7 @@ radial-gradient(circle at 88% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 42%)
 <div class="start-box">
 <div id="startMain">
 <div class="start-title">🌃 珩の虚拟娱乐城</div>
-<p class="start-sub">胜率与赔率每局随机浮动 · 五大玩法 · 初始 500 虚拟币</p>
+<p class="start-sub">五大玩法固定概率 · 理论返奖率 92–96% · 初始 500 虚拟币</p>
 <div id="resumeCard" class="resume-card hidden">
 <div>
 <div class="resume-title">📂 检测到上次存档</div>
@@ -469,7 +478,7 @@ radial-gradient(circle at 88% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 42%)
 <h4>🎲 自由模式</h4>
 <ul>
 <li>初始 500 虚拟币，没有天数限制。</li>
-<li>贷款额度不限：单笔可贷当前余额的 80%，按 10% 计息，借多少负债就加多少。</li>
+<li>银行贷款逐笔记录：利率 15%，未偿本金上限 = 当前净现金（余额 − 负债，为正时），余额过低时保底紧急额度 100 币；每笔本金、利息、应还与状态可在贷款窗口查。</li>
 <li>借贷次数不限，输光可一键重置回 500 币。</li>
 </ul>
 </div>
@@ -478,34 +487,32 @@ radial-gradient(circle at 88% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 42%)
 <ul>
 <li>初始 500 币，第 1 天目标 2,000 币。</li>
 <li>每天限时 5 分钟，时限内达不到当日目标就生存结束。</li>
-<li>第 2 天起目标 = 昨日现金净额（现金 − 负债）× 5.5。</li>
+<li>目标固定表：第 1 天 2,000、第 2 天 3,000、第 3 天 4,500、第 4 天 6,500、第 5 天 9,000、第 6 天 12,000、第 7 天 16,000；第 8 天起每天 ×1.30（四舍五入到十位）。</li>
 <li>达标后可点倒计时旁「⏭ 下一天」提前进入下一天。</li>
-<li>余额耗尽不会直接结束：可申请紧急贷款（余额的 80%，最低 100 币），每局只限一笔。</li>
-<li>目标按现金净额判定，欠债会拖慢达标；产业投入不参与目标判定。</li>
+<li>余额耗尽不会直接结束：可申请紧急贷款（并入银行贷款记录，利率 15%，余额过低时保底额度 100 币），每天限一笔，写入存档、刷新不可重复申请。</li>
+<li>达标判定只看现金口径：现金 − 银行负债 − 经营欠款 ≥ 当日目标；店铺资产与放贷在途本金不计入（财务中心的「净资产（含店铺）」是另一口径，不用于达标判定）。经营赚到的现金入账后同样计入。</li>
 </ul>
 </div>
 <div class="rules-sec">
-<h4>💼 投资做生意（商业帝国）</h4>
+<h4>💼 商业帝国（城市经营）</h4>
 <ul>
-<li>入口在游戏内右上角「💼 商业帝国」按钮（开局后才出现），不单独占起始页位置。</li>
-<li>只能用<strong>当前模式自己的余额</strong>投资：生存模式的产业只花生存模式的钱，自由模式同理，两边各记各的账、互不影响。</li>
-<li>六种产业：便利店 300、奶茶店 800、网咖 2,000、电竞馆 6,000、小型连锁酒店 20,000、上市公司 100,000 币。</li>
-<li>每家店每天按区间产出：便利店 10~26、奶茶店 25~70、网咖 60~170、电竞馆 170~460、酒店 520~1,500、上市公司 3,000~9,000 币。</li>
-<li>每天有风险事件：客流爆满 +90%、老客带新 +50%、差评 −50%、设备故障 −70%、卫生罚款（投入的 4%）、员工罢工（当天停业 0 收）、被媒体推荐 +140%。</li>
-<li>生存模式：收益跟着「⏭ 下一天」自动结算进余额；自由模式：在商业面板点「🍔 开门营业」做一单小游戏，做完这一单才结算这一天。</li>
-<li>做单四步：按订单选面包 → 肉排 → 酱料（各 20 分），最后在火候指针进绿区时点「起锅」（完美 +40 / 擦边 +24 / 偏了 +8）。20 秒没做完算跑单，分数减半且没有小费。</li>
-<li>手艺分换算当天营业倍率 0.7x~1.6x；客人满意度还会给小费（日均产出的 15% 以内）。</li>
-<li>人气 0~100：完单按分数涨（满分 +12），跑单扣 8。人气按 1 点 +0.5% 直接加成每天流水，最高 +50%。</li>
-<li>赌客点单：在赌场每玩一局（老虎机/转盘/赛马/弹珠/踩地雷）会攒 1 个待接单，最多 5 个；轮到赌客的单时小费 +30%、人气涨幅 +50%。</li>
-<li>同一产业可重复投资开分店，每家独立结算；产业投入占用现金，卖出前不退回。</li>
-<li>切换模式或重新开局时，产业跟着该模式一起清零。</li>
+<li>入口在游戏内右上角「🏙️ 商业帝国」按钮（开局后才出现）。与街机共用<strong>当前模式的统一钱包</strong>：博彩、开店、采购、工资、维修都走同一个余额；自由与生存两个模式各记各的账、互不影响。</li>
+<li>只有三种产业：<strong>奶茶店 320</strong>、<strong>网咖 680</strong>、<strong>便利店 300</strong> 币开店。三产业合计最多 <strong>4 家</strong>，第五家无法购买；同种产业可以开分店，组合随意。</li>
+<li>阶段解锁：初始 Lv.1 可开 1 家；累计净利 600 且已结算 3 天 → Lv.2 可开 2 家；净利 2,000 且 6 天 → Lv.3 可开 3 家；净利 5,000 且 11 天 → Lv.4 可开 4 家。进度在城市面板随时可查。</li>
+<li>🧋 奶茶店：5 款饮品各有配方，消耗茶叶、牛奶、珍珠、糖浆、水果、杯材 6 种原料，卖出才扣料；缺了某款的原料，那款就卖不了。定价越高单杯越赚、买的人越少；员工效率决定每天能接待多少客人。</li>
+<li>🖥️ 网咖：靠电脑赚钱，开店自带 8 台设备。设备有等级与耐久，耐久耗尽会故障停摆，要花钱维修，也可以加机、升级；收入按可用台数、上座率与时租计算（收费太高会拉低上座），电费按可用台数与营业时长扣。</li>
+<li>🏪 便利店：7 种商品先采购进库存才能卖，各有进价、售价与损耗率（鲜食损耗最高）；缺货就卖不了，囤太多会压现金，定价会影响每种商品被买走的概率。</li>
+<li>统一游戏日期：<strong>自由模式</strong>在商业面板点「⏭ 经营一天」手动推进一天并结算；<strong>生存模式</strong>没有手动结算，经营结算跟着每个生存日结束自动进行（达标进入下一天、或当天结束时都会先结算这一天）。同一天只结算一次，刷新页面不会重复发钱。</li>
+<li>财务口径：采购花的是现金、换成库存资产，不直接算亏损；商品卖出时才结转对应成本，再扣工资、房租、电费、维修，剩下的才是净利润。贷款属于融资，不算营业利润。明细在商业面板的「财务中心」里查。</li>
+<li>每家店独立记账：可以升级、装修、招聘、解雇、调价、补货、暂停营业。暂停营业当天不卖货，但工资和一半房租照付。</li>
 </ul>
 </div>
 <div class="rules-sec">
 <h4>🧨 踩地雷（六步生死路）</h4>
 <ul>
 <li>6 格路上随机埋 1 颗雷，只能一路往前走。</li>
-<li>每安全过一格倍数往上跳：1.15x → 1.45x → 1.9x → 2.85x → 5.6x，随时可收手兑现。</li>
+<li>倍率按公式 0.94 × 6/(6−k) 生成：走过 1~5 格依次 1.13x → 1.41x → 1.88x → 2.82x → 5.64x，每个收手点理论返奖率 94.0%，随时可收手兑现。</li>
+<li>最多只能安全走 5 步：第 6 格必有雷，走到第 5 步自动按 5.64x 结算。</li>
 </ul>
 </div>
 <div class="rules-tip">选择任意模式都会重新开局：余额回到 500 币，负债、产业与流水全部清零。</div>
@@ -579,7 +586,7 @@ radial-gradient(circle at 88% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 42%)
 <strong id="modalDebtText" style="color:#fb7185; font-size:16px;">0</strong>
 </div>
 <p style="font-size:12px; color:#fcd34d; border-top:1px solid #1e293b; padding-top:8px;">
-⚠️ 借贷规则：单笔可贷 = 当前余额（本金）的 <strong>80%</strong>，并按 <strong>10% 计息</strong>累加至银行负债（如借 500 币，负债增加 550 币）。自由模式借款次数不限，生存模式一次只能借一笔。
+⚠️ 借贷规则：逐笔记录，本金按 <strong>15% 计息</strong>累加至银行负债（如借 500 币，应还 575 币）。未偿本金上限 = 当前净现金（余额 − 负债，为正时），余额过低时保底紧急额度 100 币。生存模式一次只能借一笔未还清贷款，紧急贷款每天限一笔。
 </p>
 </div>
 <div style="margin-top:14px; background:#070b14; border:1px solid #1e293b; border-radius:12px; padding:14px;">
@@ -595,6 +602,7 @@ radial-gradient(circle at 88% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 42%)
 </div>
 <div id="loanCapInfo" style="font-size:11.5px; margin-top:10px; color:#34d399; line-height:1.7;"></div>
 </div>
+<div id="loanRecordsBox" style="margin-top:14px; font-size:12px; color:#cbd5e1; line-height:1.8;"></div>
 <div style="display:flex; gap:8px; margin-top:14px; border-top:1px solid #1e293b; padding-top:14px;">
 <button id="repayPartialBtn" class="btn-pill" style="flex:1; background:#0284c7; color:#ffffff;">
 💸 部分还款 (还一半/可用)
@@ -609,8 +617,8 @@ radial-gradient(circle at 88% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 42%)
 <div class="modal-box" style="border-color:rgba(34,211,238,0.45);">
 <div class="modal-head">
 <div>
-<h3 style="font-size:18px; font-weight:900; color:#22d3ee;">🤝 放贷收息中心 · 利息 50%~90%</h3>
-<p style="font-size:11px; color:#94a3b8; margin-top:2px;">五档利息顺次递增：<strong style="color:#34d399;">50% → 60% → 70% → 80% → 90%</strong>，利息越高回款周期越长：50%→10秒、60%→20秒、70%→30秒、80%→40秒、90%→50秒（每玩 1 局游戏自动加速 5 秒！）</p>
+<h3 style="font-size:18px; font-weight:900; color:#22d3ee;">🤝 放贷收息中心 · 利息 2%~10%</h3>
+<p style="font-size:11px; color:#94a3b8; margin-top:2px;">五档单笔总利息：<strong style="color:#34d399;">10秒 2% → 20秒 4% → 30秒 6% → 40秒 8% → 50秒 10%</strong>。利率越高、借款人守约率越低，违约可能损失部分或全部本金。合同结果签约时已定，到期按真实时间结算（离线照常流逝，街机游玩不再加速合同）。</p>
 </div>
 <button class="modal-close" data-close="lendModal">&times;</button>
 </div>
@@ -668,7 +676,7 @@ radial-gradient(circle at 88% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 42%)
 先去银行借一笔续命，再去拼今天的指标。
 </p>
 <p style="font-size:11.5px; color:#fbbf24; line-height:1.7; margin-bottom:14px;">
-当前额度：<strong id="brokeCapText">100</strong> 币（余额 10%，余额不足 100 时按 100 紧急额度发放）
+当前额度：<strong id="brokeCapText">100</strong> 币（生存紧急贷款：利率 15%，每天限一笔；余额过低时按 100 紧急额度发放）
 </p>
 <div style="display:flex; flex-direction:column; gap:10px;">
 <button id="brokeLoanBtn" class="action-big-btn" style="background:linear-gradient(135deg,#fbbf24,#f59e0b); color:#1f1300;">
@@ -774,7 +782,14 @@ dayStartBalance: INITIAL_BALANCE,
 dayDeadline: 0,
 dayRemainMs: 0,
 freeWinRate: 0,
-schema: 4,
+loans: [],
+stats: null,
+lastEmergencyDay: 0,
+brokePrompted: false,
+bestDay: 0,
+bestBalance: 0,
+dayStarted: false,
+schema: 5,
 slots: { free: null, survival: null },
 transactions: []
 };
@@ -810,10 +825,177 @@ borrowerAvatar: str(c.borrowerAvatar, 8),
 principal: num(c.principal, 0, 0, 1e12),
 totalReturn: num(c.totalReturn, 0, 0, 1e12),
 interest: num(c.interest, 0, 0, 1e12),
-interestRate: num(c.interestRate, 0.5, 0, 2),
+interestRate: num(c.interestRate, 0.02, 0, 2),
+repayRate: num(c.repayRate, 0.9, 0, 1),
 totalSec: num(c.totalSec, 1, 1, 1e6),
-remainingSec: num(c.remainingSec, 0, 0, 1e6)
+remainingSec: num(c.remainingSec, 0, 0, 1e6),
+createdAt: num(c.createdAt, 0, 0, 1e16),
+expiresAt: num(c.expiresAt, 0, 0, 1e16),
+outcome: c.outcome === "default" ? "default" : (c.outcome === "ontime" ? "ontime" : ""),
+collectAmount: num(c.collectAmount, 0, 0, 1e12)
 };
+}
+/* ---------- 批次2 新增清洗：贷款记录 / 统计 ---------- */
+function sanitizeLoan(l) {
+if (!l || typeof l !== "object") return null;
+const due = num(l.due, 0, 0, 1e12);
+const paid = num(l.paid, 0, 0, 1e12);
+let id = str(l.id, 40);
+if (!id) id = "ln_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
+return {
+id: id,
+principal: num(l.principal, 0, 0, 1e12),
+rate: num(l.rate, 0.15, 0, 2),
+interest: num(l.interest, 0, 0, 1e12),
+due: due,
+paid: Math.min(paid, due),
+status: l.status === "paid" || paid >= due ? "paid" : "active",
+day: Math.floor(num(l.day, 1, 0, 1e6)),
+createdAt: num(l.createdAt, 0, 0, 1e16),
+kind: l.kind === "emergency" || l.kind === "legacy" ? l.kind : "bank"
+};
+}
+function sanitizeLoans(v) {
+return Array.isArray(v) ? v.slice(0, 100).map(sanitizeLoan).filter(Boolean) : [];
+}
+function statsBlank() {
+return {
+perGame: {
+slot: { rounds: 0, bet: 0, ret: 0 },
+wheel: { rounds: 0, bet: 0, ret: 0 },
+horse: { rounds: 0, bet: 0, ret: 0 },
+plinko: { rounds: 0, bet: 0, ret: 0 },
+mines: { rounds: 0, bet: 0, ret: 0 }
+},
+totalBet: 0, totalRet: 0,
+bestWin: 0, worstLoss: 0,
+curWinStreak: 0, curLoseStreak: 0,
+bestWinStreak: 0, bestLoseStreak: 0,
+playMsByDay: {}, restDay: "", restMarks: 0
+};
+}
+function sanitizeStats(s) {
+const out = statsBlank();
+if (!s || typeof s !== "object") return out;
+if (s.perGame && typeof s.perGame === "object") {
+["slot", "wheel", "horse", "plinko", "mines"].forEach(function (k) {
+const g = s.perGame[k];
+if (g && typeof g === "object") {
+out.perGame[k] = {
+rounds: Math.floor(num(g.rounds, 0, 0, 1e12)),
+bet: num(g.bet, 0, 0, 1e15),
+ret: num(g.ret, 0, 0, 1e15)
+};
+}
+});
+}
+out.totalBet = num(s.totalBet, 0, 0, 1e15);
+out.totalRet = num(s.totalRet, 0, 0, 1e15);
+out.bestWin = num(s.bestWin, 0, 0, 1e15);
+out.worstLoss = num(s.worstLoss, 0, 0, 1e15);
+out.curWinStreak = Math.floor(num(s.curWinStreak, 0, 0, 1e9));
+out.curLoseStreak = Math.floor(num(s.curLoseStreak, 0, 0, 1e9));
+out.bestWinStreak = Math.floor(num(s.bestWinStreak, 0, 0, 1e9));
+out.bestLoseStreak = Math.floor(num(s.bestLoseStreak, 0, 0, 1e9));
+if (s.playMsByDay && typeof s.playMsByDay === "object") {
+Object.keys(s.playMsByDay).slice(-62).forEach(function (k) {
+out.playMsByDay[str(k, 10)] = num(s.playMsByDay[k], 0, 0, 1e11);
+});
+}
+out.restDay = str(s.restDay, 10);
+out.restMarks = Math.floor(num(s.restMarks, 0, 0, 1e6));
+return out;
+}
+function statsEnsure() {
+if (!state.stats || typeof state.stats !== "object" || !state.stats.perGame) {
+state.stats = sanitizeStats(state.stats);
+}
+return state.stats;
+}
+/* ---------- 批次2 存档迁移（< schema 5 → 5） ---------- */
+function migrateContractV5(c) {
+if (!c || typeof c !== "object") return null;
+if (c.expiresAt) return c;
+const now = Date.now();
+const totalSec = c.totalSec > 0 ? c.totalSec : (c.remainingSec || 10);
+if (c.status === "active") {
+const remain = Math.max(0, c.remainingSec || 0);
+c.createdAt = now - Math.max(0, totalSec - remain) * 1000;
+c.expiresAt = now + remain * 1000;
+/* 旧合同利率按旧值保留到到期；结果在此刻按借款人守约率预定并持久化 */
+const rate = typeof c.repayRate === "number" ? c.repayRate : 0.9;
+if (Math.random() < rate) { c.outcome = "ontime"; c.collectAmount = c.totalReturn; }
+else {
+c.outcome = "default";
+c.collectAmount = Math.random() < 0.5 ? Math.round(c.principal * (0.5 + Math.random() * 0.4)) : 0;
+}
+} else if (c.status === "ready") {
+c.createdAt = c.createdAt || now - totalSec * 1000;
+c.expiresAt = now;
+c.outcome = "ontime";
+c.collectAmount = c.totalReturn;
+} else if (c.status === "overdue") {
+c.createdAt = c.createdAt || now - totalSec * 1000;
+c.expiresAt = now;
+c.outcome = "default";
+const rate = typeof c.repayRate === "number" ? c.repayRate : 0.9;
+c.collectAmount = Math.random() < 0.5 ? Math.round(c.principal * (0.5 + Math.random() * 0.4)) : 0;
+void rate;
+}
+return c;
+}
+function migrateSlotObjectV5(o, isRawSlot) {
+if (!o || typeof o !== "object") return;
+/* 贷款：旧 debt 总额 → 一笔「旧贷款汇总」记录（利率按旧 10% 保留）
+   注意：顶层 state 在 loadState 已被赋值为 loans:[] 空数组，故以「无记录且 debt>0」为迁移条件 */
+if (Array.isArray(o.loans) && o.loans.length > 0) {
+o.loans = sanitizeLoans(o.loans);
+} else {
+o.loans = [];
+const d = num(o.debt, 0, 0, 1e15);
+if (d > 0) {
+const principal = Math.round((d / 1.1) * 100) / 100;
+o.loans.push({
+id: "legacy_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
+principal: principal,
+rate: 0.1,
+interest: Math.round((d - principal) * 100) / 100,
+due: d,
+paid: 0,
+status: "active",
+day: Math.floor(num(o.day, 1, 1, 1e6)),
+createdAt: Date.now(),
+kind: "legacy"
+});
+}
+}
+/* 合同：remainingSec 相对秒数 → 时间戳到期 + 结果预定 */
+if (Array.isArray(o.lentContracts)) {
+const list = isRawSlot ? o.lentContracts.map(sanitizeContract).filter(Boolean) : o.lentContracts;
+o.lentContracts = list.map(migrateContractV5).filter(Boolean);
+}
+o.stats = sanitizeStats(o.stats);
+o.lastEmergencyDay = Math.floor(num(o.lastEmergencyDay, 0, 0, 1e6));
+o.brokePrompted = o.brokePrompted === true;
+o.bestDay = Math.floor(num(o.bestDay, 0, 0, 1e6));
+o.bestBalance = Math.max(num(o.bestBalance, 0, 0, 1e15), num(o.balance, 0, 0, 1e15));
+o.dayStarted = o.dayStarted === true || num(o.dayDeadline, 0, 0, 1e16) > 0 || num(o.dayRemainMs, 0, 0, 1e9) > 0 || Math.floor(num(o.day, 1, 1, 1e6)) > 1;
+}
+function migrateSaveToV5() {
+/* 非当前模式的槽位对象是原始 parsed 数据，就地迁移 */
+["free", "survival"].forEach(function (k) {
+if (state.mode !== k && state.slots && state.slots[k]) migrateSlotObjectV5(state.slots[k], true);
+});
+/* 顶层字段 = 当前模式的已清洗视图 */
+migrateSlotObjectV5(state, false);
+/* 生存目标：清掉旧 ×5.5 口径的 dayTarget，按固定表重算 */
+if (state.slots && state.slots.survival) {
+const sv = state.slots.survival;
+if (!sv.survivalEnded && num(sv.dayTarget, 0, 0, 1e15) > 0) sv.dayTarget = survivalTarget(Math.floor(num(sv.day, 1, 1, 1e6)));
+}
+if (state.mode === "survival" && !state.survivalEnded && state.dayTarget > 0) {
+state.dayTarget = survivalTarget(state.day || 1);
+}
 }
 function loadState() {
 try {
@@ -834,6 +1016,13 @@ state.dayStartBalance = num(parsed.dayStartBalance, INITIAL_BALANCE, 0, 1e15);
 state.dayDeadline = num(parsed.dayDeadline, 0, 0, 1e16);
 state.dayRemainMs = num(parsed.dayRemainMs, 0, 0, 1e9);
 state.freeWinRate = num(parsed.freeWinRate, 0, 0, 1);
+state.loans = sanitizeLoans(parsed.loans);
+state.stats = sanitizeStats(parsed.stats);
+state.lastEmergencyDay = Math.floor(num(parsed.lastEmergencyDay, 0, 0, 1e6));
+state.brokePrompted = parsed.brokePrompted === true;
+state.bestDay = Math.floor(num(parsed.bestDay, 0, 0, 1e6));
+state.bestBalance = num(parsed.bestBalance, 0, 0, 1e15);
+state.dayStarted = parsed.dayStarted === true;
 state.history = Array.isArray(parsed.history)
 ? parsed.history.slice(0, 60).map(function (h) {
 return {
@@ -865,11 +1054,13 @@ slotRestore(state.slots[state.mode]);
 if (Array.isArray(state.slots[state.mode].transactions)) state.transactions = state.slots[state.mode].transactions;
 }
 if (state.schema < SAVE_SCHEMA) {
-/* v3 → v4：先原样备份，再把当前活跃模式装进自己的槽，另一个模式留待新开 */
+/* 旧版 → v5：先原样备份，再迁移（贷款记录/合同时间戳/新字段默认值），当前槽随后由 saveState 重新快照 */
+const fromSchema = state.schema;
 try { localStorage.setItem(SAVE_BAK_KEY, raw); } catch (e) {}
+migrateSaveToV5();
 state.schema = SAVE_SCHEMA;
 if (state.mode) { state.slots[state.mode] = null; saveState(); }
-console.log("save-migrated-v3-to-v4");
+console.log("save-migrated-v" + fromSchema + "-to-v5");
 }
 } catch (e) {
 /* 存档损坏：保留原数据不动，本次按默认状态开局，避免误删用户进度 */
@@ -919,14 +1110,158 @@ time: timeStr
 if (state.history.length > 60) state.history.length = 60;
 
 }
+/* ================= 批次2 共用：生存目标表 / 现金口径 / 统计 / 结算提示 / 负责任游戏 ================= */
+const SURVIVAL_TARGET_TABLE = [0, 2000, 3000, 4500, 6500, 9000, 12000, 16000];
+function survivalTarget(day) {
+const d = Math.max(1, Math.floor(day) || 1);
+if (d < SURVIVAL_TARGET_TABLE.length) return SURVIVAL_TARGET_TABLE[d];
+let t = SURVIVAL_TARGET_TABLE[SURVIVAL_TARGET_TABLE.length - 1];
+for (let i = SURVIVAL_TARGET_TABLE.length; i <= d; i++) t = Math.round(t * 1.3 / 10) * 10;
+return t;
+}
+/* 达标净额（现金口径）：现金 − 银行负债 − 经营欠款；店铺资产与放贷在途本金不计入 */
+function survivalCashNet() {
+let cityDebt = 0;
+try { cityDebt = num(cityData().debt, 0, 0, 1e15); } catch (e) { cityDebt = 0; }
+return Math.round((state.balance - state.debt - cityDebt) * 100) / 100;
+}
+/* 银行负债总额恒由逐笔贷款记录汇总，二者不得分叉 */
+function syncDebt() {
+if (!Array.isArray(state.loans)) return;
+let sum = 0;
+state.loans.forEach(function (l) { if (l.status !== "paid") sum += Math.max(0, (l.due || 0) - (l.paid || 0)); });
+state.debt = Math.round(sum * 100) / 100;
+}
+function loansOutstandingPrincipal() {
+if (!Array.isArray(state.loans)) return 0;
+return state.loans.reduce(function (s, l) { return s + (l.status !== "paid" ? (l.principal || 0) : 0); }, 0);
+}
+/* 五玩法统一记账：bet=本局下注，ret=本局总返还；netProfit 新口径只记街机净盈亏 */
+function recordGameStat(game, bet, ret) {
+const s = statsEnsure();
+const g = s.perGame[game];
+if (g) { g.rounds += 1; g.bet += bet; g.ret += ret; }
+s.totalBet += bet;
+s.totalRet += ret;
+const net = ret - bet;
+state.netProfit += net;
+if (net > 0) {
+state.totalWins += 1;
+if (net > s.bestWin) s.bestWin = net;
+s.curWinStreak += 1;
+s.curLoseStreak = 0;
+if (s.curWinStreak > s.bestWinStreak) s.bestWinStreak = s.curWinStreak;
+} else if (net < 0) {
+if (-net > s.worstLoss) s.worstLoss = -net;
+s.curLoseStreak += 1;
+s.curWinStreak = 0;
+if (s.curLoseStreak > s.bestLoseStreak) s.bestLoseStreak = s.curLoseStreak;
+if (s.curLoseStreak >= 5 && s.curLoseStreak % 5 === 0) {
+showRgPrompt("⚠️ 连败提醒", "你已连败 " + s.curLoseStreak + " 局。先停一停、想清楚再继续：每局最大损失就是下注额，不要想着靠加大下注一次翻本。");
+}
+}
+}
+/* 五玩法统一结算提示：下注 / 总返还（总返还倍率）/ 净盈亏 / 当前余额 */
+function settleLine(bet, ret) {
+const net = ret - bet;
+const mult = bet > 0 ? ret / bet : 0;
+return "下注 " + Math.floor(bet).toLocaleString() + " · 总返还 " + Math.floor(ret).toLocaleString() + "（" + mult.toFixed(2) + "x 总返还倍率）· 净盈亏 " + (net > 0 ? "+" : "") + Math.floor(net).toLocaleString() + " · 当前余额 " + Math.floor(state.balance).toLocaleString();
+}
+function showRgPrompt(title, body) {
+const t = document.getElementById("rgTitle");
+const b = document.getElementById("rgBody");
+if (t) t.textContent = title;
+if (b) b.textContent = body;
+if (state.mode === "survival" && state.dayDeadline) { uiPaused = true; pauseSurvivalClock(); }
+openModal("rgModal");
+playTone(520, "sine", 0.12, 0.06);
+}
+function dayKeyToday() {
+const d = new Date();
+return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+/* 当日累计游玩时长（tick 每秒累加）：满 30 分钟的整数倍时提示休息一次 */
+function tickPlayTime() {
+if (!state.mode || document.hidden || !isOnTable()) return;
+const s = statsEnsure();
+const key = dayKeyToday();
+s.playMsByDay[key] = (s.playMsByDay[key] || 0) + 1000;
+const keys = Object.keys(s.playMsByDay).sort();
+while (keys.length > 31) { delete s.playMsByDay[keys.shift()]; }
+if (s.restDay !== key) { s.restDay = key; s.restMarks = 0; }
+const mark = Math.floor(s.playMsByDay[key] / 1800000);
+if (mark > (s.restMarks || 0)) {
+s.restMarks = mark;
+showRgPrompt("⏰ 休息一下", "你今天已累计游玩约 " + Math.floor(s.playMsByDay[key] / 60000) + " 分钟。站起来活动一下、喝口水，再回来继续。本游戏为免费虚拟币娱乐，没有真实金钱收益。");
+}
+}
+function renderStatsPanel() {
+const el = document.getElementById("statsPanel");
+if (!el) return;
+const s = statsEnsure();
+const names = { slot: "🎰 老虎机", wheel: "🎡 转盘", horse: "🐎 赛马", plinko: "🔮 弹珠", mines: "🧨 地雷" };
+const rtp = s.totalBet > 0 ? (s.totalRet / s.totalBet * 100).toFixed(1) + "%" : "—";
+const net = s.totalRet - s.totalBet;
+let html = "";
+html += "<div style=\"display:flex;justify-content:space-between;\"><span>总下注 / 总返还</span><strong>" + Math.floor(s.totalBet).toLocaleString() + " / " + Math.floor(s.totalRet).toLocaleString() + "</strong></div>";
+html += "<div style=\"display:flex;justify-content:space-between;\"><span>实际累计返奖率</span><strong style=\"color:#fbbf24;\">" + rtp + "</strong></div>";
+html += "<div style=\"display:flex;justify-content:space-between;\"><span>街机净盈亏（新口径）</span><strong style=\"color:" + (net >= 0 ? "#34d399" : "#fb7185") + ";\">" + (net > 0 ? "+" : "") + Math.floor(net).toLocaleString() + "</strong></div>";
+["slot", "wheel", "horse", "plinko", "mines"].forEach(function (k) {
+const g = s.perGame[k];
+const gr = g.bet > 0 ? (g.ret / g.bet * 100).toFixed(1) + "%" : "—";
+html += "<div style=\"display:flex;justify-content:space-between;\"><span>" + names[k] + "</span><span>" + g.rounds + " 局 · RTP " + gr + "</span></div>";
+});
+html += "<div style=\"display:flex;justify-content:space-between;\"><span>最大单局盈利 / 亏损</span><strong>+" + Math.floor(s.bestWin).toLocaleString() + " / -" + Math.floor(s.worstLoss).toLocaleString() + "</strong></div>";
+html += "<div style=\"display:flex;justify-content:space-between;\"><span>当前连胜 / 连败</span><strong>" + s.curWinStreak + " / " + s.curLoseStreak + "</strong></div>";
+html += "<div style=\"display:flex;justify-content:space-between;\"><span>最佳连胜 / 连败</span><strong>" + s.bestWinStreak + " / " + s.bestLoseStreak + "</strong></div>";
+html += "<div style=\"display:flex;justify-content:space-between;\"><span>历史最高余额</span><strong>" + Math.floor(state.bestBalance || 0).toLocaleString() + "</strong></div>";
+html += "<div style=\"display:flex;justify-content:space-between;\"><span>历史最高生存天数</span><strong>" + (state.bestDay || 0) + " 天</strong></div>";
+el.innerHTML = html;
+}
+function renderLoanRecords() {
+const box = document.getElementById("loanRecordsBox");
+if (!box) return;
+const loans = Array.isArray(state.loans) ? state.loans : [];
+if (!loans.length) { box.innerHTML = "<div style=\"color:#64748b;\">暂无贷款记录。</div>"; return; }
+const kindName = { bank: "银行贷款", emergency: "紧急贷款", legacy: "旧贷款汇总" };
+let html = "<div style=\"font-weight:800; color:#e2e8f0; margin-bottom:4px;\">📋 贷款记录（逐笔）</div>";
+loans.slice(0, 12).forEach(function (l) {
+const remain = Math.max(0, (l.due || 0) - (l.paid || 0));
+html += "<div style=\"display:flex;justify-content:space-between;gap:8px;\"><span>" + (kindName[l.kind] || "银行贷款") + " · 第 " + (l.day || 1) + " 天 · 本金 " + Math.floor(l.principal).toLocaleString() + " · 利率 " + Math.round((l.rate || 0) * 100) + "%</span><strong style=\"color:" + (l.status === "paid" ? "#34d399" : "#fb7185") + ";\">" + (l.status === "paid" ? "已还清" : "应还 " + Math.floor(l.due).toLocaleString() + " · 已还 " + Math.floor(l.paid || 0).toLocaleString() + " · 余 " + Math.floor(remain).toLocaleString()) + "</strong></div>";
+});
+box.innerHTML = html;
+}
+/* 每局下注区明示最大可能损失（DOM 在绑定时注入，注额随选注刷新） */
+function addMaxLossNotes() {
+[["panel-slot", "slotMaxLoss"], ["panel-wheel", "wheelMaxLoss"], ["panel-horse", "horseMaxLoss"], ["panel-plinko", "plinkoMaxLoss"], ["panel-mines", "minesMaxLoss"]].forEach(function (pair) {
+const panel = document.getElementById(pair[0]);
+if (!panel || document.getElementById(pair[1])) return;
+const bar = panel.querySelector(".bet-bar");
+if (!bar) return;
+const d = document.createElement("div");
+d.id = pair[1];
+d.style.cssText = "font-size:11px;color:#94a3b8;margin-top:8px;";
+bar.parentNode.insertBefore(d, bar.nextSibling);
+});
+refreshMaxLossNotes();
+}
+function refreshMaxLossNotes() {
+const set = function (id, txt) { const el = document.getElementById(id); if (el) el.textContent = txt; };
+set("slotMaxLoss", "⚠ 本局最大可能损失 = 下注额 " + Math.floor(slotBet).toLocaleString() + " 币");
+set("wheelMaxLoss", "⚠ 本局最大可能损失 = 下注额 " + Math.floor(wheelBet).toLocaleString() + " 币");
+set("horseMaxLoss", "⚠ 本局最大可能损失 = 下注额 " + Math.floor(horseBet).toLocaleString() + " 币");
+set("plinkoMaxLoss", "⚠ 每颗弹珠下注 " + Math.floor(plinkoBet).toLocaleString() + " 币：最低倍率 0.3x，单颗最多损失 " + Math.floor(plinkoBet * 0.7).toLocaleString() + " 币");
+set("minesMaxLoss", "⚠ 本局最大可能损失 = 下注额 " + Math.floor(minesBet).toLocaleString() + " 币（踩雷全损，收手则按当前倍率返还）");
+}
 function updateAllUI() {
 applyWinRateUI();
+if (Array.isArray(state.loans)) syncDebt();
 document.getElementById("balanceDisplay").textContent = Math.floor(state.balance).toLocaleString();
 document.getElementById("debtDisplay").textContent = Math.floor(state.debt).toLocaleString();
 const interestTag = document.getElementById("interestTag");
 if (state.debt > 0) interestTag.classList.remove("hidden");
 else interestTag.classList.add("hidden");
-const receivable = state.lentContracts.reduce((sum, c) => sum + c.totalReturn, 0);
+const receivable = state.lentContracts.reduce((sum, c) => sum + (c.status === "overdue" ? (c.collectAmount || 0) : c.totalReturn), 0);
 const readyCount = state.lentContracts.filter(c => c.status === "ready" || c.status === "overdue").length;
 document.getElementById("lentReceivableDisplay").textContent = receivable.toLocaleString();
 const readyTag = document.getElementById("readyCollectTag");
@@ -944,6 +1279,8 @@ renderSurvivalHud();
 maybePromptBroke();
 renderLendContracts();
 renderHistory();
+renderStatsPanel();
+refreshMaxLossNotes();
 }
 function renderHistory() {
 const listEl = document.getElementById("historyList");
@@ -986,23 +1323,25 @@ function closeModal(id) {
 const el = document.getElementById(id);
 if (el) el.classList.add("hidden");
 }
-// 可贷额度 = 本金的 80%（余额低于 100 时给 100 紧急额度）
+/* 批次2：未偿本金上限 = 当前净现金（余额 − 总负债，为正时）的 100%：
+新增可贷 = max(0, 净现金 − 已未偿本金)；余额 <100 时保底紧急额度 100。
+借入后本金与 15% 利息同时压低净现金，杜绝旧版「借钱抬高余额再借更多」的循环放大 */
 function loanCap() {
-const cap = Math.floor(state.balance * 0.8);
-if (cap < 100) return 100;
+const net = Math.floor(state.balance - state.debt);
+const outP = Math.floor(loansOutstandingPrincipal());
+let cap = Math.max(0, net - outP);
+if (state.balance < 100 && cap < 100) cap = 100;
 return cap;
 }
-// 自由模式自定义中奖率：0 = 默认（真实赌场口径）
+// 自由模式自定义中奖率：批次2 已停用——固定概率表为唯一开奖口径，state.freeWinRate 仅保留存档兼容
 function freeWinRate() {
-if (state.mode !== "free") return 0;
-const v = Number(state.freeWinRate) || 0;
-return v > 0 ? v : 0;
+return 0;
 }
 function applyWinRateUI() {
 const panel = document.getElementById("winRatePanel");
-if (panel) panel.classList.toggle("hidden", state.mode !== "free");
+if (panel) panel.classList.add("hidden");
 document.querySelectorAll(".wr-btn").forEach(b => {
-b.classList.toggle("active", Number(b.dataset.wr) === (Number(state.freeWinRate) || 0));
+b.classList.toggle("active", Number(b.dataset.wr) === 0);
 });
 }
 function openLoanModal() {
@@ -1013,7 +1352,7 @@ const amountInput = document.getElementById("loanAmountInput");
 const loanBtn = document.getElementById("confirmLoanBtn");
 const hasDebt = state.mode === "survival" && state.debt > 0.5;
 const cap = loanCap();
-if (availEl) availEl.textContent = hasDebt ? "0（有未还清的贷款）" : cap.toLocaleString() + " 币";
+if (availEl) availEl.textContent = hasDebt? "0（有未还清的贷款）": cap.toLocaleString() + " 币";
 if (amountInput) {
 amountInput.disabled = hasDebt;
 if (!hasDebt) {
@@ -1023,33 +1362,36 @@ amountInput.max = cap;
 }
 if (loanBtn) {
 loanBtn.disabled = hasDebt;
-loanBtn.textContent = hasDebt ? "先还清上一笔" : "借钱";
+loanBtn.textContent = hasDebt? "先还清上一笔": "借钱";
 }
 const capEl = document.getElementById("loanCapInfo");
 if (capEl && hasDebt) {
 capEl.style.color = "#fb7185";
 capEl.innerHTML = `⚠️ 生存模式一次只能借一笔：当前还有 <strong>${Math.floor(state.debt).toLocaleString()}</strong> 币负债未还清，还清后才能再借。`;
 } else if (capEl) {
-const capNow = loanCap();
 if (state.mode === "survival") {
 capEl.style.color = "#fb7185";
-capEl.innerHTML = `💀 生存模式：最多可借 <strong>${capNow.toLocaleString()}</strong> 币（余额的 80%，不足 100 时按 100 发放），一次只能借一笔。`;
+capEl.innerHTML = `💀 生存模式：最多可借 <strong>${cap.toLocaleString()}</strong> 币（未偿本金上限 = 净现金：余额 − 负债；余额过低时保底 100），利率 15%，一次只能借一笔；紧急贷款每天限一笔。`;
 } else {
 capEl.style.color = "#34d399";
-capEl.innerHTML = `🎲 自由模式：最多可借 <strong>${capNow.toLocaleString()}</strong> 币（余额的 80%），<strong>借款次数不限</strong>，每笔按 10% 计息。`;
+capEl.innerHTML = `🎲 自由模式：最多可借 <strong>${cap.toLocaleString()}</strong> 币（未偿本金上限 = 净现金：余额 − 负债），每笔利率 15%，逐笔记录可查。`;
 }
 }
+renderLoanRecords();
 openModal("loanModal");
 }
 function takeBankLoan(amount) {
+if (!Array.isArray(state.loans)) state.loans = [];
+syncDebt();
 if (state.mode === "survival" && state.debt > 0.5) {
 setTicker(`生存模式一次只能借一笔：先把当前 ${Math.floor(state.debt).toLocaleString()} 币负债还清再借。`, "#fb7185");
 return;
 }
 if (amount === undefined || isNaN(amount)) {
 const input = document.getElementById("loanAmountInput");
-amount = input ? Number(input.value) : 0;
+amount = input? Number(input.value): 0;
 }
+amount = Math.floor(amount);
 if (amount <= 0) {
 setTicker("请先填写要借的金额。", "#fb7185");
 return;
@@ -1057,24 +1399,47 @@ return;
 const cap = loanCap();
 if (amount > cap) {
 amount = cap;
-setTicker(`单笔可贷额度为余额的 80%，本笔按 ${amount.toLocaleString()} 币发放。`, "#fbbf24");
+if (amount <= 0) { setTicker("当前净现金不足，没有可贷额度。先还清部分负债或赚回现金再来。", "#fb7185"); return;}
+setTicker(`未偿本金上限为当前净现金，本笔按 ${amount.toLocaleString()} 币发放。`, "#fbbf24");
 }
-const interest = Math.round(amount * 0.1);
-const totalAddDebt = amount + interest;
-const mLoan = changeMoney(amount, "loan", "银行贷款入账", "bank");
-if (!mLoan.ok) { setTicker("借款失败：" + mLoan.err, "#fb7185"); return; }
-state.debt += totalAddDebt;
+/* 生存紧急贷款：余额不足下注时借的救命钱，每天限一笔（存档字段 lastEmergencyDay 持久化，刷新不可重复） */
+const isEmergency = state.mode === "survival" && state.balance < 10;
+if (isEmergency && state.lastEmergencyDay === (state.day || 1)) {
+setTicker(`今天（第 ${state.day || 1} 天）的紧急贷款已经用过了，还清负债或撑到下一天再来。`, "#fb7185");
+return;
+}
+const interest = Math.round(amount * 0.15);
+const rec = {
+id: "ln_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
+principal: amount,
+rate: 0.15,
+interest: interest,
+due: amount + interest,
+paid: 0,
+status: "active",
+day: state.day || 1,
+createdAt: Date.now(),
+kind: isEmergency? "emergency": "bank"
+};
+const mLoan = changeMoney(amount, "loan", isEmergency? "生存紧急贷款入账": "银行贷款入账", "bank");
+if (!mLoan.ok) { setTicker("借款失败：" + mLoan.err, "#fb7185"); return;}
+state.loans.unshift(rec);
+if (isEmergency) state.lastEmergencyDay = state.day || 1;
+syncDebt();
+state.brokePrompted = false;
 playTone(580, "sine", 0.12, 0.07);
-addHistory("loan", `🏦 银行借款 +${amount}`, amount, `计10%利息，总负债增加 ${totalAddDebt}`);
-brokePrompted = false;
-setTicker(`已从银行借入 ${amount.toLocaleString()} 虚拟币（含10%利息，负债 +${totalAddDebt.toLocaleString()}）`, "#fbbf24");
+addHistory("loan", `🏦 ${isEmergency? "紧急借款": "银行借款"} +${amount}`, amount, `本金 ${amount} · 15% 利息 ${interest} · 应还 ${rec.due}（逐笔记录）`);
+setTicker(`已借入 ${amount.toLocaleString()} 虚拟币（15% 利息，应还 ${rec.due.toLocaleString()}，当前总负债 ${Math.floor(state.debt).toLocaleString()}）`, "#fbbf24");
 document.getElementById("modalBalanceText").textContent = Math.floor(state.balance).toLocaleString() + " 币";
 document.getElementById("modalDebtText").textContent = Math.floor(state.debt).toLocaleString() + " 币";
+renderLoanRecords();
 closeModal("loanModal");
 saveState();
 updateAllUI();
 }
 function repayBankDebt(full) {
+if (!Array.isArray(state.loans)) state.loans = [];
+syncDebt();
 if (state.debt <= 0) {
 setTicker("当前没有任何银行负债，无需还款！", "#34d399");
 return;
@@ -1083,15 +1448,28 @@ if (state.balance <= 0) {
 setTicker("当前余额为 0，无法还款！可先去放贷收息或街机赢币。", "#fb7185");
 return;
 }
-const targetPay = full ? state.debt : Math.max(1, Math.ceil(state.debt / 2));
+const targetPay = full? state.debt: Math.max(1, Math.ceil(state.debt / 2));
 const actualPay = Math.min(state.balance, targetPay);
-changeMoney(-actualPay, "repay", "偿还银行贷款", "bank");
-state.debt -= actualPay;
+/* 批次2：先确认 changeMoney 成功才冲销记录，失败不改任何记录 */
+const m = changeMoney(-actualPay, "repay", "偿还银行贷款", "bank");
+if (!m.ok) { setTicker("还款失败：" + m.err, "#fb7185"); return;}
+let left = actualPay;
+const ordered = state.loans.filter(l => l.status!== "paid").slice().reverse();
+ordered.forEach(function (l) {
+if (left <= 0) return;
+const owe = Math.max(0, (l.due || 0) - (l.paid || 0));
+const pay = Math.min(owe, left);
+l.paid = Math.round(((l.paid || 0) + pay) * 100) / 100;
+if (l.paid >= (l.due || 0)) l.status = "paid";
+left = Math.round((left - pay) * 100) / 100;
+});
+syncDebt();
 playWinSound(false);
-addHistory("repay", `💸 偿还银行贷款`, -actualPay, `剩余负债 ${state.debt.toLocaleString()} 币`);
-setTicker(`成功偿还银行负债 ${actualPay.toLocaleString()} 虚拟币！剩余负债：${state.debt.toLocaleString()}`, "#34d399");
+addHistory("repay", `💸 偿还银行贷款`, -actualPay, `剩余负债 ${Math.floor(state.debt).toLocaleString()} 币`);
+setTicker(`成功偿还银行负债 ${actualPay.toLocaleString()} 虚拟币！剩余负债：${Math.floor(state.debt).toLocaleString()}`, "#34d399");
 document.getElementById("modalBalanceText").textContent = Math.floor(state.balance).toLocaleString() + " 币";
 document.getElementById("modalDebtText").textContent = Math.floor(state.debt).toLocaleString() + " 币";
+renderLoanRecords();
 saveState();
 updateAllUI();
 }
@@ -1118,6 +1496,13 @@ dayStartBalance: INITIAL_BALANCE,
 dayDeadline: isSurv ? Date.now() + DAY_SECONDS * 1000 : 0,
 dayRemainMs: 0,
 freeWinRate: 0,
+loans: [],
+stats: statsBlank(),
+lastEmergencyDay: 0,
+brokePrompted: false,
+bestDay: 0,
+bestBalance: INITIAL_BALANCE,
+dayStarted: isSurv,
 city: cyDefaultCity()
 };
 minesActive = false;
@@ -1138,7 +1523,7 @@ document.getElementById("reel1").textContent = "💎";
 document.getElementById("reel2").textContent = "👑";
 document.getElementById("reel3").textContent = "💎";
 document.getElementById("slotStatusText").textContent = "已重置初始化！初始 500 虚拟币已到账";
-document.getElementById("wheelStatusText").textContent = "已重置初始化！7/8 高胜率扇区已就绪";
+document.getElementById("wheelStatusText").textContent = "已重置初始化！扇区权重固定，概率已公示";
 document.getElementById("horseStatusText").textContent = "已重置初始化！请选择冠军赛马";
 addHistory("reset", "🔄 系统重置初始化", 0, "余额恢复 500 币，负债与合同已清零");
 closeModal("resetModal");
@@ -1147,12 +1532,14 @@ saveState();
 updateAllUI();
 }
 // 利息 50% → 90% 顺次递增，利息越高回款周期越长、守约率越低
+/* 批次2：五档单笔总利息 2%/4%/6%/8%/10%（周期 10~50 秒）；守约率随利率升高而降低（98%→86%）
+期望回收（含违约损失模型）约：b1 +0.7% / b2 +1.2% / b3 +1.0% / b4 +0.7% / b5 −0.5%——低档微利、高档近乎赌博 */
 const BORROWERS = [
-{ id: "b1", name: "隔壁包厢王老板", avatar: "👔", tag: "稳健短贷", sec: 10, interest: 0.5, rate: 0.95, desc: "10秒最快回款" },
-{ id: "b2", name: "急需翻本富二代", avatar: "🕶️", tag: "急速周转", sec: 20, interest: 0.6, rate: 0.92, desc: "20秒短期周转" },
-{ id: "b3", name: "红眼赌客阿强",   avatar: "😤", tag: "常见赌客", sec: 30, interest: 0.7, rate: 0.88, desc: "30秒标准周期" },
-{ id: "b4", name: "神秘梭哈狂人",   avatar: "🎭", tag: "刺激大额", sec: 40, interest: 0.8, rate: 0.84, desc: "40秒长周期高利" },
-{ id: "b5", name: "欠债的老赌棍",   avatar: "🕰️", tag: "极限长贷", sec: 50, interest: 0.9, rate: 0.80, desc: "50秒周期最长 · 利息最高" }
+{ id: "b1", name: "隔壁包厢王老板", avatar: "👔", tag: "稳健短贷", sec: 10, interest: 0.02, rate: 0.98, desc: "10秒 · 利息2% · 守约98%"},
+{ id: "b2", name: "急需翻本富二代", avatar: "🕶️", tag: "急速周转", sec: 20, interest: 0.04, rate: 0.96, desc: "20秒 · 利息4% · 守约96%"},
+{ id: "b3", name: "红眼赌客阿强", avatar: "😤", tag: "常见赌客", sec: 30, interest: 0.06, rate: 0.93, desc: "30秒 · 利息6% · 守约93%"},
+{ id: "b4", name: "神秘梭哈狂人", avatar: "🎭", tag: "刺激大额", sec: 40, interest: 0.08, rate: 0.90, desc: "40秒 · 利息8% · 守约90%"},
+{ id: "b5", name: "欠债的老赌棍", avatar: "🕰️", tag: "高危长贷", sec: 50, interest: 0.10, rate: 0.86, desc: "50秒 · 利息10% · 守约86% · 违约可致本金全损"}
 ];
 let selectedBorrowerId = "b1";
 function openLendModal() {
@@ -1216,11 +1603,14 @@ const borrower = BORROWERS.find(b => b.id === selectedBorrowerId) || BORROWERS[0
 const interestRate = borrower.interest;
 const interest = Math.round(principal * interestRate);
 const totalReturn = principal + interest;
+/* 批次2：结果签约时按借款人守约率预定并持久化——按时全额回款，或违约（50% 部分回收本金 50%~90% / 50% 本金全损） */
+const ontime = Math.random() < borrower.rate;
+const collectAmount = ontime? totalReturn: (Math.random() < 0.5? Math.round(principal * (0.5 + Math.random() * 0.4)): 0);
+const now = Date.now();
 const mLend = changeMoney(-principal, "lend", "放贷出资 · " + borrower.name, "lend");
-if (!mLend.ok) { setTicker("放贷失败：" + mLend.err, "#fb7185"); return; }
-
+if (!mLend.ok) { setTicker("放贷失败：" + mLend.err, "#fb7185"); return;}
 state.lentContracts.unshift({
-id: "c_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+id: "c_" + now + "_" + Math.random().toString(36).slice(2, 6),
 borrowerName: borrower.name,
 borrowerAvatar: borrower.avatar,
 repayRate: borrower.rate,
@@ -1228,53 +1618,42 @@ principal: principal,
 interest: interest,
 interestRate: interestRate,
 totalReturn: totalReturn,
-remainingSec: borrower.sec,
 totalSec: borrower.sec,
+remainingSec: borrower.sec,
+createdAt: now,
+expiresAt: now + borrower.sec * 1000,
+outcome: ontime? "ontime": "default",
+collectAmount: collectAmount,
 status: "active"
 });
 playTone(640, "sine", 0.12, 0.07);
-addHistory("lend", `🤝 放贷给 ${borrower.name}`, -principal, `出借 ${principal}，到期应收 ${totalReturn} (+${Math.round(interestRate * 100)}%息 · ${borrower.sec}秒)`);
-setTicker(`已借出 ${principal.toLocaleString()} 币给【${borrower.name}】，到期收回 ${totalReturn.toLocaleString()} 币（+${Math.round(interestRate * 100)}%息，周期 ${borrower.sec} 秒）！`, "#22d3ee");
+addHistory("lend", `🤝 放贷给 ${borrower.name}`, -principal, `出借 ${principal}，到期应收 ${totalReturn} (+${Math.round(interestRate * 100)}%息 · ${borrower.sec}秒 · 守约率 ${Math.round(borrower.rate * 100)}%)`);
+setTicker(`已借出 ${principal.toLocaleString()} 币给：${borrower.sec} 秒后到期（真实时间），按时应收 ${totalReturn.toLocaleString()} 币；借款人守约率 ${Math.round(borrower.rate * 100)}%，违约可能损失部分或全部本金。`, "#22d3ee");
 document.getElementById("lendModalBalance").textContent = Math.floor(state.balance).toLocaleString();
 saveState();
 updateAllUI();
 }
-function accelerateContracts(sec) {
-if (!state.lentContracts.length) return;
-let changed = false;
-state.lentContracts.forEach(c => {
-if (c.status === "active") {
-c.remainingSec = Math.max(0, c.remainingSec - sec);
-if (c.remainingSec === 0) {
-finishContractTimer(c);
-}
-changed = true;
-}
-});
-if (changed) {
-saveState();
-updateAllUI();
-}
-}
+
 function finishContractTimer(c) {
-if (Math.random() <= c.repayRate) {
-c.status = "ready";
-setTicker(`💰 【${c.borrowerName}】已备好本息 ${c.totalReturn.toLocaleString()} 币，快点击「收取本息」！`, "#34d399");
-} else {
+/* 批次2：到期只是执行签约时已预定的结果，不再临场掷骰 */
+if (c.outcome === "default") {
 c.status = "overdue";
-setTicker(`⚠️ 【${c.borrowerName}】手气背想逾期赖账！快点击「📢 强力催收」追回本息！`, "#fb7185");
+setTicker(`⚠️ 已违约！点「📢 催收结算」看实际追回多少（可能损失部分或全部本金）。`, "#fb7185");
+} else {
+c.status = "ready";
+setTicker(`💰 已备好本息 ${c.totalReturn.toLocaleString()} 币，快点击「收取本息」！`, "#34d399");
 }
 }
 function collectContract(id) {
 const idx = state.lentContracts.findIndex(c => c.id === id);
 if (idx === -1) return;
 const c = state.lentContracts[idx];
-if (c.status !== "ready") return;
-changeMoney(c.totalReturn, "collect", "收回放贷本息 · " + c.borrowerName, "lend");
-state.netProfit += c.interest;
+if (c.status!== "ready") return;
+const m = changeMoney(c.totalReturn, "collect", "收回放贷本息 · " + c.borrowerName, "lend");
+if (!m.ok) { setTicker("收款失败：" + m.err, "#fb7185"); return;}
 state.lentContracts.splice(idx, 1);
 playWinSound(true);
-spawnFloatScore(`+${c.totalReturn.toLocaleString()} 🪙 (+${Math.round((c.interestRate || 0.5) * 100)}%息)`);
+spawnFloatScore(`+${c.totalReturn.toLocaleString()} 🪙 (+${Math.round((c.interestRate || 0) * 100)}%息)`);
 addHistory("collect", `💰 收回放贷本息`, c.totalReturn, `${c.borrowerName} 归还本金 ${c.principal} + 利息 ${c.interest}`);
 setTicker(`成功收回 ${c.totalReturn.toLocaleString()} 虚拟币（净赚 +${c.interest.toLocaleString()} 利息）！`, "#34d399");
 if (document.getElementById("lendModalBalance")) {
@@ -1287,17 +1666,24 @@ function forceCollectOverdue(id) {
 const idx = state.lentContracts.findIndex(c => c.id === id);
 if (idx === -1) return;
 const c = state.lentContracts[idx];
-if (c.status !== "overdue") return;
-const fullRecover = Math.random() < 0.78;
-const recovered = fullRecover ? c.totalReturn : Math.round(c.principal * 1.25);
-const profit = recovered - c.principal;
-changeMoney(recovered, "collect", "强制催收回款 · " + c.borrowerName, "lend");
-state.netProfit += profit;
+if (c.status!== "overdue") return;
+/* 批次2：催收金额 = 签约时预定的违约结果（部分回收或全损），取消 1.25 倍保底的零风险设计 */
+const amount = Math.max(0, Math.round(c.collectAmount || 0));
+if (amount > 0) {
+const m = changeMoney(amount, "collect", "违约催收回款 · " + c.borrowerName, "lend");
+if (!m.ok) { setTicker("催收失败：" + m.err, "#fb7185"); return;}
+}
 state.lentContracts.splice(idx, 1);
+if (amount > 0) {
 playWinSound(false);
-spawnFloatScore(`+${recovered.toLocaleString()} 🪙 催收成功`);
-addHistory("collect", `📢 强力催收成功`, recovered, `${c.borrowerName} · 追回 ${recovered} 币`);
-setTicker(`📢 催收大捷！从【${c.borrowerName}】追回 ${recovered.toLocaleString()} 虚拟币！`, "#fbbf24");
+spawnFloatScore(`+${amount.toLocaleString()} 🪙 催收回款`);
+addHistory("collect", `📢 违约催收回款`, amount, `${c.borrowerName} 违约 · 追回 ${amount}（本金 ${c.principal}）`);
+setTicker(`📢 催收结算：从追回 ${amount.toLocaleString()} 币（本金 ${c.principal.toLocaleString()}，违约损失 ${Math.max(0, c.principal - amount).toLocaleString()}）。`, "#fbbf24");
+} else {
+playTone(150, "sawtooth", 0.3, 0.08);
+addHistory("loss", `📢 违约催收无果 · 本金全损`, 0, `${c.borrowerName} 违约 · 本金 ${c.principal} 全损`);
+setTicker(`📢 催收无果：违约且无力偿还，本金 ${c.principal.toLocaleString()} 币全损。`, "#fb7185");
+}
 if (document.getElementById("lendModalBalance")) {
 document.getElementById("lendModalBalance").textContent = Math.floor(state.balance).toLocaleString();
 }
@@ -1307,37 +1693,37 @@ updateAllUI();
 function renderLendContracts() {
 const sideEl = document.getElementById("sidebarLendList");
 const modalEl = document.getElementById("modalLendContractsList");
-function price(v) { return num(v, 0, 0, 1e15).toLocaleString(); }
+function price(v) { return num(v, 0, 0, 1e15).toLocaleString();}
 function buildContract(c) {
 const item = document.createElement("div");
-item.className = "contract-item" + (c.status === "ready" ? " ready" : c.status === "overdue" ? " overdue" : "");
+item.className = "contract-item" + (c.status === "ready"? " ready": c.status === "overdue"? " overdue": "");
 const row = document.createElement("div");
 row.className = "ct-row";
 const left = document.createElement("div");
 if (c.status === "ready" || c.status === "overdue") {
 const name = document.createElement("div");
-name.className = "ct-name " + (c.status === "ready" ? "ct-ok" : "ct-od");
-name.textContent = c.borrowerAvatar + " " + c.borrowerName + (c.status === "ready" ? " · 已到期" : " · 逾期赖账");
+name.className = "ct-name " + (c.status === "ready"? "ct-ok": "ct-od");
+name.textContent = c.borrowerAvatar + " " + c.borrowerName + (c.status === "ready"? " · 已到期": " · 已违约");
 const sub = document.createElement("div");
 sub.className = "ct-sub";
 sub.textContent = c.status === "ready"
 ? "借出 " + price(c.principal) + " → 可收 " + price(c.totalReturn) + " (+" + Math.round(c.interestRate * 100) + "%息)"
-: "应收本息 " + price(c.totalReturn) + " 币";
+: "应收本息 " + price(c.totalReturn) + " 币 · 催收结果签约时已定，可能损失部分或全部本金";
 left.append(name, sub);
 const btn = document.createElement("button");
 btn.type = "button";
-btn.className = "btn-pill " + (c.status === "ready" ? "ct-btn" : "ct-btn-od");
-btn.textContent = c.status === "ready" ? "💰 收取 " + price(c.totalReturn) : "📢 强力催收";
+btn.className = "btn-pill " + (c.status === "ready"? "ct-btn": "ct-btn-od");
+btn.textContent = c.status === "ready"? "💰 收取 " + price(c.totalReturn): "📢 催收结算";
 btn.onclick = c.status === "ready"
-? function () { collectContract(c.id); }
-: function () { forceCollectOverdue(c.id); };
+? function () { collectContract(c.id);}
+: function () { forceCollectOverdue(c.id);};
 row.append(left, btn);
 } else {
 const name = document.createElement("strong");
 name.textContent = c.borrowerAvatar + " " + c.borrowerName;
 const remain = document.createElement("span");
 remain.className = "ct-remain";
-remain.textContent = "剩余 " + Math.floor(c.remainingSec) + "s";
+remain.textContent = "剩余 " + Math.max(0, Math.ceil(((c.expiresAt || 0) - Date.now()) / 1000)) + "s";
 row.append(name, remain);
 const mid = document.createElement("div");
 mid.className = "ct-left";
@@ -1350,8 +1736,9 @@ const barBg = document.createElement("div");
 barBg.className = "progress-bar-bg";
 const bar = document.createElement("div");
 bar.className = "progress-bar-fill";
-const totalSec = c.totalSec > 0 ? c.totalSec : 1;
-const pct = Math.min(100, Math.max(0, Math.round(((totalSec - c.remainingSec) / totalSec) * 100)));
+const totalMs = (c.totalSec > 0? c.totalSec: 1) * 1000;
+const leftMs = Math.max(0, (c.expiresAt || 0) - Date.now());
+const pct = Math.min(100, Math.max(0, Math.round(((totalMs - leftMs) / totalMs) * 100)));
 bar.style.width = pct + "%";
 barBg.appendChild(bar);
 item.append(row, mid, barBg);
@@ -1366,30 +1753,30 @@ const frag = document.createDocumentFragment();
 if (state.lentContracts.length === 0) {
 const empty = document.createElement("div");
 empty.className = "empty-tip";
-empty.textContent = "暂无对外放贷合同，借出闲钱可享 +50% ~ +90% 利息！";
+empty.textContent = "暂无对外放贷合同，借出闲钱可享 +2% ~ +10% 利息（有违约风险）！";
 frag.appendChild(empty);
 } else {
-state.lentContracts.slice(0, 30).forEach(function (c) { frag.appendChild(buildContract(c)); });
+state.lentContracts.slice(0, 30).forEach(function (c) { frag.appendChild(buildContract(c));});
 }
 container.replaceChildren(frag);
 });
 }
 setInterval(() => {
+/* 批次2：合同按时间戳到期（离线照常流逝），到期执行签约时预定的结果；本定时器只负责触发与倒计时刷新 */
 if (!state.lentContracts.length) return;
 let updated = false;
+const nowMs = Date.now();
 state.lentContracts.forEach(c => {
-if (c.status === "active" && c.remainingSec > 0) {
-c.remainingSec -= 1;
-if (c.remainingSec <= 0) {
-c.remainingSec = 0;
+if (c.status === "active" && c.expiresAt && nowMs >= c.expiresAt) {
 finishContractTimer(c);
-}
 updated = true;
 }
 });
 if (updated) {
 saveState();
 updateAllUI();
+} else if (state.lentContracts.some(c => c.status === "active")) {
+renderLendContracts();
 }
 }, 1000);
 const SLOT_SYMBOLS = [
@@ -1402,6 +1789,8 @@ const SLOT_SYMBOLS = [
 ];
 let slotBet = 10;
 let isSlotSpinning = false;
+const SLOT_P3 = 0.034;
+const SLOT_PPAIR = 0.266;
 function setSlotBet(val) {
 if (isSlotSpinning) return;
 slotBet = val;
@@ -1438,17 +1827,8 @@ r.textContent = SLOT_SYMBOLS[Math.floor(Math.random() * SLOT_SYMBOLS.length)].ic
 });
 playTone(360 + Math.random() * 140, "triangle", 0.04, 0.03);
 }, 70);
-// 每局随机浮动：三连概率与两连概率都随机
-// 自由模式选了自定义中奖率就按它出奖；否则按真实赌场口径（约 30% 出奖）
-const wrSlot = freeWinRate();
-let p3, pPair;
-if (wrSlot > 0) {
-p3 = Math.min(wrSlot, wrSlot * 0.113);
-pPair = Math.max(0, wrSlot - p3);
-} else {
-p3 = 0.034 * rnd(0.85, 1.15);
-pPair = 0.266 * rnd(0.9, 1.1);
-}
+// 批次2 固定概率（结果先定后播动画）：三连 3.4% / 两连 26.6%，不再每局浮动；自定义中奖率已停用
+const p3 = SLOT_P3, pPair = SLOT_PPAIR;
 const roll = Math.random();
 let res = [];
 if (roll < p3) {
@@ -1485,52 +1865,52 @@ function settleSlotResult(res, bet, statusEl, boxEls, btn) {
 let mult = 0;
 let winName = "";
 if (res[0].icon === res[1].icon && res[1].icon === res[2].icon) {
-mult = round2(jit(res[0].mult3, 0.2));
-winName = `三连${res[0].name} (${mult}x)`;
+mult = res[0].mult3;
+winName = `三连${res[0].name} (${mult}x 总返还倍率)`;
 boxEls.forEach(b => b.classList.add("win-glow"));
 } else if (res[0].icon === res[1].icon || res[1].icon === res[2].icon || res[0].icon === res[2].icon) {
-const pairSym = res[0].icon === res[1].icon ? res[0] : (res[1].icon === res[2].icon ? res[1] : res[0]);
-mult = round2(Math.max(1.01, jit(pairSym.mult2, 0.2)));
-winName = `两连${pairSym.name} (${mult}x)`;
+const pairSym = res[0].icon === res[1].icon? res[0]: (res[1].icon === res[2].icon? res[1]: res[0]);
+mult = pairSym.mult2;
+winName = `两连${pairSym.name} (${mult}x 总返还倍率)`;
 boxEls.forEach(b => b.classList.add("win-glow"));
 }
+const payout = mult > 0? Math.round(bet * mult): 0;
+if (payout > 0) changeMoney(payout, "payout", "老虎机派奖 · " + winName, "slot");
+recordGameStat("slot", bet, payout);
 if (mult > 0) {
-const payout = Math.round(bet * mult);
-const net = payout - bet;
-changeMoney(payout, "payout", "老虎机派奖 · " + winName, "slot");
-state.totalWins += 1;
-state.netProfit += net;
-statusEl.textContent = `🎉 恭喜中奖！${winName}，赢得 ${payout.toLocaleString()} 虚拟币！`;
+statusEl.textContent = `🎉 恭喜中奖！${winName}，赢得 ${payout.toLocaleString()} 虚拟币！｜${settleLine(bet, payout)}`;
 statusEl.style.color = "#34d399";
 playWinSound(mult >= 10);
 spawnFloatScore(`+${payout.toLocaleString()} 🪙`, document.getElementById("reelBox2"));
-addHistory("win", `🎰 老虎机中奖 ${mult}x`, net, `${res.map(x => x.icon).join("")} · 投入 ${bet} 返还 ${payout}`);
+addHistory("win", `🎰 老虎机中奖 ${mult}x`, payout - bet, `${res.map(x => x.icon).join("")} · 投入 ${bet} 返还 ${payout}`);
 setTicker(`🎰 老虎机命中 ${winName}！返还 ${payout.toLocaleString()} 虚拟币！`, "#34d399");
 } else {
-state.netProfit -= bet;
-statusEl.textContent = `💨 本局 [${res.map(x => x.icon).join(" ")}] 差一点点，下把必爆！`;
+statusEl.textContent = `💨 本局 [${res.map(x => x.icon).join(" ")}] 未中奖。｜${settleLine(bet, 0)}`;
 statusEl.style.color = "#94a3b8";
 addHistory("loss", `🎰 老虎机未中`, -bet, `${res.map(x => x.icon).join("")} · 投入 ${bet}`);
 }
 if (slotBet > state.balance) {
-setSlotBet(state.balance > 0 ? Math.min(10, state.balance) : 10);
+setSlotBet(state.balance > 0? Math.min(10, state.balance): 10);
 }
 isSlotSpinning = false;
 btn.disabled = false;
-accelerateContracts(5);
 saveState();
 updateAllUI();
 }
+/* 批次2：千分固定权重（总 1000）——0x:605 / 1.5x:155 / 2x:97 / 5x:29 / 2x:68 / 3x:29 / 8x:15 / 15x:2，理论 RTP ≈ 94.5% */
 const WHEEL_ITEMS = [
-{ label: "谢谢参与", mult: 0,   weight: 59.3, bg: "#e11d48", fg: "#ffffff" },
-{ label: "1.5x",     mult: 1.5, weight: 16,   bg: "#059669", fg: "#ffffff" },
-{ label: "2x",       mult: 2,   weight: 10,   bg: "#0284c7", fg: "#ffffff" },
-{ label: "5x 大奖",  mult: 5,   weight: 3,    bg: "#ea580c", fg: "#ffffff" },
-{ label: "2x",       mult: 2,   weight: 7,    bg: "#0ea5e9", fg: "#ffffff" },
-{ label: "3x",       mult: 3,   weight: 3,    bg: "#7c3aed", fg: "#ffffff" },
-{ label: "8x 暴击",  mult: 8,   weight: 1.5,  bg: "#db2777", fg: "#ffffff" },
-{ label: "15x 超级", mult: 15,  weight: 0.2,  bg: "#f59e0b", fg: "#0f172a" }
+{ label: "谢谢参与", mult: 0, weight: 605, bg: "#e11d48", fg: "#ffffff"},
+{ label: "1.5x", mult: 1.5, weight: 155, bg: "#059669", fg: "#ffffff"},
+{ label: "2x", mult: 2, weight: 97, bg: "#0284c7", fg: "#ffffff"},
+{ label: "5x 大奖", mult: 5, weight: 29, bg: "#ea580c", fg: "#ffffff"},
+{ label: "2x", mult: 2, weight: 68, bg: "#0ea5e9", fg: "#ffffff"},
+{ label: "3x", mult: 3, weight: 29, bg: "#7c3aed", fg: "#ffffff"},
+{ label: "8x 暴击", mult: 8, weight: 15, bg: "#db2777", fg: "#ffffff"},
+{ label: "15x 超级", mult: 15, weight: 2, bg: "#f59e0b", fg: "#0f172a"}
 ];
+const WHEEL_TOTAL_W = WHEEL_ITEMS.reduce((s, it) => s + it.weight, 0);
+function wheelArcStart(i) { let a = 0; for (let k = 0; k < i; k++) a += WHEEL_ITEMS[k].weight / WHEEL_TOTAL_W * 2 * Math.PI; return a;}
+function wheelArcSize(i) { return WHEEL_ITEMS[i].weight / WHEEL_TOTAL_W * 2 * Math.PI;}
 let wheelBet = 10;
 let wheelAngle = 0;
 let isWheelSpinning = false;
@@ -1541,10 +1921,10 @@ const ctx = canvas.getContext("2d");
 const size = canvas.width;
 const cx = size / 2;
 const r = cx - 4;
-const arc = (2 * Math.PI) / WHEEL_ITEMS.length;
 ctx.clearRect(0, 0, size, size);
 WHEEL_ITEMS.forEach((item, i) => {
-const start = wheelAngle + i * arc;
+const arc = wheelArcSize(i);
+const start = wheelAngle + wheelArcStart(i);
 const end = start + arc;
 ctx.beginPath();
 ctx.moveTo(cx, cx);
@@ -1555,14 +1935,16 @@ ctx.fill();
 ctx.lineWidth = 2;
 ctx.strokeStyle = "#0f172a";
 ctx.stroke();
+if (arc > 0.12) {
 ctx.save();
 ctx.translate(cx, cx);
 ctx.rotate(start + arc / 2);
 ctx.textAlign = "right";
 ctx.fillStyle = item.fg;
-ctx.font = "bold 14px sans-serif";
+ctx.font = arc > 0.5? "bold 14px sans-serif": "bold 10px sans-serif";
 ctx.fillText(item.label, r - 14, 5);
 ctx.restore();
+}
 });
 }
 function setWheelBet(val) {
@@ -1589,24 +1971,16 @@ const statusEl = document.getElementById("wheelStatusText");
 btn.disabled = true;
 statusEl.textContent = "🎡 轮盘高速飞转中... 锁定高倍大奖！";
 statusEl.style.color = "#fbbf24";
-// 每局随机化各扇区权重（等同胜率浮动）；自由模式选了中奖率则按目标重排
-const wrWheel = freeWinRate();
-const winRatio = [16, 10, 3, 7, 3, 1.5, 0.2];
-const winRatioSum = 39.7;
-const wts = wrWheel > 0
-? WHEEL_ITEMS.map((it, i) => i === 0 ? (1 - wrWheel) * 100 : (wrWheel * 100) * winRatio[i - 1] / winRatioSum)
-: WHEEL_ITEMS.map(it => it.weight * rnd(0.55, 1.6));
-const totalW = wts.reduce((sum, x) => sum + x, 0);
-let rand = Math.random() * totalW;
+// 批次2：按千分固定权重先抽定结果，再转动画到该扇区（权重不再每局重排）
+let rand = Math.random() * WHEEL_TOTAL_W;
 let winIdx = 0;
 for (let i = 0; i < WHEEL_ITEMS.length; i++) {
-if (rand < wts[i]) { winIdx = i; break; }
-rand -= wts[i];
+if (rand < WHEEL_ITEMS[i].weight) { winIdx = i; break;}
+rand -= WHEEL_ITEMS[i].weight;
 }
-const arc = (2 * Math.PI) / WHEEL_ITEMS.length;
 const pointerAngle = 1.5 * Math.PI;
-const offset = (0.25 + Math.random() * 0.5) * arc;
-let targetMod = (pointerAngle - (winIdx * arc + offset)) % (2 * Math.PI);
+const offset = (0.25 + Math.random() * 0.5) * wheelArcSize(winIdx);
+let targetMod = (pointerAngle - (wheelArcStart(winIdx) + offset)) % (2 * Math.PI);
 if (targetMod < 0) targetMod += 2 * Math.PI;
 const curMod = ((wheelAngle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
 let delta = targetMod - curMod;
@@ -1621,7 +1995,7 @@ const p = Math.min((now - t0) / duration, 1);
 const ease = 1 - Math.pow(1 - p, 4);
 wheelAngle = startAngle + (endAngle - startAngle) * ease;
 drawWheelCanvas();
-const seg = Math.floor((wheelAngle % (2 * Math.PI)) / arc);
+const seg = Math.floor((((wheelAngle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI / 32));
 if (seg !== lastSeg) {
 lastSeg = seg;
 playTone(720, "sine", 0.02, 0.025);
@@ -1632,42 +2006,40 @@ requestAnimationFrame(step);
 wheelAngle = endAngle % (2 * Math.PI);
 drawWheelCanvas();
 const hit = WHEEL_ITEMS[winIdx];
-const effMult = hit.mult > 0 ? round2(jit(hit.mult, 0.15)) : 0;
+const effMult = hit.mult;
 const payout = Math.round(bet * effMult);
-const net = payout - bet;
+if (payout > 0) changeMoney(payout, "payout", "转盘派奖 · " + hit.label, "wheel");
+recordGameStat("wheel", bet, payout);
 if (payout > 0) {
-changeMoney(payout, "payout", "博彩派奖", "other");
-state.totalWins += 1;
-state.netProfit += net;
-statusEl.textContent = `🎉 指针命中 [${hit.label}] → 本局实际 ${effMult}x，赢得 ${payout.toLocaleString()} 虚拟币！`;
+statusEl.textContent = `🎉 指针命中 [${hit.label}] → ${effMult}x（总返还倍率），赢得 ${payout.toLocaleString()} 虚拟币！｜${settleLine(bet, payout)}`;
 statusEl.style.color = "#34d399";
 playWinSound(hit.mult >= 5);
 spawnFloatScore(`+${payout.toLocaleString()} 🪙`, document.getElementById("wheelCanvas"));
-addHistory("win", `🎡 大转盘 ${effMult}x`, net, `${hit.label} · 投入 ${bet} 返还 ${payout}`);
+addHistory("win", `🎡 大转盘 ${effMult}x`, payout - bet, `${hit.label} · 投入 ${bet} 返还 ${payout}`);
 setTicker(`🎡 幸运大转盘命中 [${hit.label}]，赢得 ${payout.toLocaleString()} 虚拟币！`, "#34d399");
 } else {
-state.netProfit -= bet;
-statusEl.textContent = `😅 命中 [谢谢参与]，下一局扇区权重会重新随机！`;
+statusEl.textContent = `😅 命中 [谢谢参与]（0x，概率 60.5%）。｜${settleLine(bet, 0)}`;
 statusEl.style.color = "#fb7185";
 addHistory("loss", `🎡 大转盘未中`, -bet, `投入 ${bet}`);
 }
 if (wheelBet > state.balance) {
-setWheelBet(state.balance > 0 ? Math.min(10, state.balance) : 10);
+setWheelBet(state.balance > 0? Math.min(10, state.balance): 10);
 }
 isWheelSpinning = false;
 btn.disabled = false;
-accelerateContracts(5);
 saveState();
 updateAllUI();
 }
 }
 requestAnimationFrame(step);
 }
+/* 批次2：5 匹马，目标胜率 [34/26/19/13/8]%，赔率 = 0.94 ÷ 胜率（四舍五入到 0.05），逐马 RTP 93.5%~94.3% */
 const HORSES = [
-{ id: 1, name: "1号烈焰赤兔", icon: "🐎", odds: 2.2, color: "#f43f5e", speed: 1.02 },
-{ id: 2, name: "2号闪电白龙", icon: "🦄", odds: 3.2, color: "#38bdf8", speed: 1.005 },
-{ id: 3, name: "3号幽灵黑马", icon: "🦓", odds: 4.8, color: "#a855f7", speed: 0.985 },
-{ id: 4, name: "4号黄金神驹", icon: "👑", odds: 8.0, color: "#fbbf24", speed: 0.965 }
+{ id: 1, name: "1号烈焰赤兔", icon: "🐎", winP: 0.34, odds: 2.75, color: "#f43f5e", speed: 1.03},
+{ id: 2, name: "2号闪电白龙", icon: "🦄", winP: 0.26, odds: 3.60, color: "#38bdf8", speed: 1.01},
+{ id: 3, name: "3号幽灵黑马", icon: "🦓", winP: 0.19, odds: 4.95, color: "#a855f7", speed: 0.99},
+{ id: 4, name: "4号黄金神驹", icon: "👑", winP: 0.13, odds: 7.25, color: "#fbbf24", speed: 0.97},
+{ id: 5, name: "5号追风黑蹄", icon: "🐴", winP: 0.08, odds: 11.75, color: "#34d399", speed: 0.95}
 ];
 let selectedHorseId = 1;
 let horseBet = 10;
@@ -1679,7 +2051,7 @@ tracksEl.innerHTML = finishLine + HORSES.map((h, i) => `
 <div class="lane-row">
 <div class="lane-meta">
 <span>
-<strong style="color:${h.color};">[${h.odds.toFixed(1)}x]</strong> ${h.name}
+<strong style="color:${h.color};">[${h.odds.toFixed(2)}x · 胜率${Math.round(h.winP * 100)}%]</strong> ${h.name}
 <span id="horseNitro_${i}" class="hidden" style="color:#fbbf24; font-weight:900; margin-left:6px;">🔥 氮气冲刺!</span>
 </span>
 <span id="horsePct_${i}" style="color:#94a3b8; font-variant-numeric:tabular-nums;">0%</span>
@@ -1697,7 +2069,7 @@ return `
 <button type="button" class="horse-card ${sel ? "selected" : ""}" data-hid="${h.id}">
 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
 <span style="font-size:20px;">${h.icon}</span>
-<strong style="color:${h.color}; font-size:13px;">${h.odds.toFixed(1)}x</strong>
+<strong style="color:${h.color}; font-size:13px;">${h.odds.toFixed(2)}x · 胜率${Math.round(h.winP * 100)}%</strong>
 </div>
 <div style="font-size:12px; font-weight:800;">${h.name}</div>
 <div style="font-size:11px; color:${sel ? "#fbbf24" : "#64748b"}; margin-top:2px;">
@@ -1734,10 +2106,14 @@ return;
 isHorseRacing = true;
 const bet = horseBet;
 const chosen = HORSES.find(h => h.id === selectedHorseId);
-const raceOdds = round2(jit(chosen.odds, 0.25));
-const speedJitter = HORSES.map(() => rnd(0.9, 1.1));
-const wrHorse = freeWinRate();
-const wantWin = wrHorse > 0 ? (Math.random() < wrHorse) : null;
+/* 批次2：冠军开赛前按固定胜率抽定；动画（氮气/反超）只做表演，不得改变已定结果；赔率固定不浮动 */
+let rollH = Math.random();
+let winnerIdx = HORSES.length - 1;
+for (let i = 0; i < HORSES.length; i++) {
+if (rollH < HORSES[i].winP) { winnerIdx = i; break;}
+rollH -= HORSES[i].winP;
+}
+const raceOdds = chosen.odds;
 changeMoney(-bet, "bet", "赛马下注 · " + chosen.name, "horse");
 state.totalSpins += 1;
 updateAllUI();
@@ -1745,71 +2121,77 @@ playTone(620, "sawtooth", 0.14, 0.06);
 const btn = document.getElementById("startHorseBtn");
 const statusEl = document.getElementById("horseStatusText");
 btn.disabled = true;
-const pos = [0, 0, 0, 0];
+statusEl.textContent = "🏁 比赛开始！冠军已按公示胜率抽定，氮气与反超只是表演——看谁冲线！";
+statusEl.style.color = "#fbbf24";
+const raceMs = 4600;
+const caps = HORSES.map((h, i) => i === winnerIdx? 100: 76 + Math.random() * 20);
+const durs = HORSES.map((h, i) => i === winnerIdx? raceMs: raceMs * (1.12 + Math.random() * 0.4));
+const burstUntil = HORSES.map(() => 0);
+const pos = HORSES.map(() => 0);
+const t0 = Date.now();
 const timer = setInterval(() => {
+const t = Date.now() - t0;
 let leader = 0;
 let maxP = -1;
 HORSES.forEach((h, i) => {
-// 纯速度竞速：步长 = 马速 × 随机步频 × 赛前抖动 × 冲刺加成，谁先到 100 谁赢
-const isPick = h.id === chosen.id;
-const nitro = Math.random() < 0.12;
-const speedMul = (wantWin === null) ? 1 : (wantWin ? (isPick ? 1.06 : 1) : (isPick ? 0.94 : 1));
-const step = (Math.random() * 1.7 + 0.5) * h.speed * speedJitter[i] * speedMul * (nitro ? 1.75 : 1);
-let limit = 100;
-if (wantWin === true && !isPick) limit = 96;
-if (wantWin === false && isPick) limit = 95;
-pos[i] = Math.min(limit, pos[i] + step);
+if (Math.random() < 0.03 && t < raceMs - 600) burstUntil[i] = t + 550;
+const burst = t < burstUntil[i];
+const base = Math.min(1, t / durs[i]);
+const eased = 1 - Math.pow(1 - base, 1.6);
+let p = eased * 100 * (burst? 1.05: 1) + Math.sin(t / 280 + i * 1.7) * 0.7 * (base < 1? 1: 0);
+p = Math.max(pos[i], Math.min(caps[i], p));
+pos[i] = p;
 const nitroEl = document.getElementById(`horseNitro_${i}`);
-if (nitro && pos[i] < 98) nitroEl.classList.remove("hidden");
+if (nitroEl) {
+if (burst && pos[i] < 98) nitroEl.classList.remove("hidden");
 else nitroEl.classList.add("hidden");
+}
 const runner = document.getElementById(`horseRunner_${i}`);
 const fill = document.getElementById(`horseFill_${i}`);
 const pct = document.getElementById(`horsePct_${i}`);
+if (runner && fill && pct) {
 const trackW = Math.max(120, runner.parentElement.clientWidth - 42);
 runner.style.transform = `translateX(${(pos[i] / 100) * trackW}px) scaleX(-1)`;
 fill.style.width = pos[i] + "%";
 pct.textContent = Math.floor(pos[i]) + "%";
-if (pos[i] > maxP) {
-maxP = pos[i];
-leader = i;
 }
+if (pos[i] > maxP) { maxP = pos[i]; leader = i;}
 });
 statusEl.textContent = `🔥 激烈角逐中！当前领先：${HORSES[leader].name}`;
-if (maxP >= 100) {
+if (t >= raceMs + 120) {
 clearInterval(timer);
-HORSES.forEach((_, i) => document.getElementById(`horseNitro_${i}`).classList.add("hidden"));
-const winHorse = HORSES[leader];
-if (winHorse.id === chosen.id) {
-const payout = Math.round(bet * raceOdds);
-const net = payout - bet;
-changeMoney(payout, "payout", "赛马派奖", "horse");
-state.totalWins += 1;
-state.netProfit += net;
-statusEl.textContent = `🏆 【${winHorse.name}】率先冲线！本局赔率 ${raceOdds}x，赢得 ${payout.toLocaleString()} 虚拟币！`;
+HORSES.forEach((_, i) => { const el = document.getElementById(`horseNitro_${i}`); if (el) el.classList.add("hidden");});
+const winHorse = HORSES[winnerIdx];
+const payout = winHorse.id === chosen.id? Math.round(bet * raceOdds): 0;
+if (payout > 0) changeMoney(payout, "payout", "赛马派奖", "horse");
+recordGameStat("horse", bet, payout);
+if (payout > 0) {
+statusEl.textContent = `🏆 率先冲线！赔率 ${raceOdds.toFixed(2)}x（总返还倍率），赢得 ${payout.toLocaleString()} 虚拟币！｜${settleLine(bet, payout)}`;
 statusEl.style.color = "#34d399";
 playWinSound(true);
 spawnFloatScore(`+${payout.toLocaleString()} 🪙`, document.getElementById("horseTracksContainer"));
-addHistory("win", `🐎 赛马夺冠 ${raceOdds}x`, net, `押注 ${winHorse.name} · 返还 ${payout}`);
-setTicker(`🏆 恭喜！【${winHorse.name}】夺冠，赢得 ${payout.toLocaleString()} 虚拟币！`, "#34d399");
+addHistory("win", `🐎 赛马夺冠 ${raceOdds.toFixed(2)}x`, payout - bet, `押注 ${winHorse.name} · 返还 ${payout}`);
+setTicker(`🏆 恭喜！夺冠，赢得 ${payout.toLocaleString()} 虚拟币！`, "#34d399");
 } else {
-state.netProfit -= bet;
-statusEl.textContent = `🏁 冠军是【${winHorse.name}】，您押注的【${chosen.name}】惜败！`;
+statusEl.textContent = `🏁 冠军是，您押注的惜败。｜${settleLine(bet, 0)}`;
 statusEl.style.color = "#fb7185";
 addHistory("loss", `🐎 赛马未中`, -bet, `冠军 ${winHorse.name} · 损失 ${bet}`);
 }
 if (horseBet > state.balance) {
-setHorseBet(state.balance > 0 ? Math.min(10, state.balance) : 10);
+setHorseBet(state.balance > 0? Math.min(10, state.balance): 10);
 }
 isHorseRacing = false;
 btn.disabled = false;
-accelerateContracts(5);
 saveState();
 updateAllUI();
 }
 }, 60);
 }
+
 const PLINKO_ROWS = 8;
-const PLINKO_SLOTS = [8, 3, 1.5, 0.6, 0.2, 0.6, 1.5, 3, 8];
+/* 批次2：倍率表 [8, 3, 1.5, 0.65, 0.3, 0.65, 1.5, 3, 8]，落点权重 = 二项系数 C(8,k)/256，理论 RTP ≈ 94.5% */
+const PLINKO_SLOTS = [8, 3, 1.5, 0.65, 0.3, 0.65, 1.5, 3, 8];
+const PLINKO_WEIGHTS = [1, 8, 28, 56, 70, 56, 28, 8, 1];
 const SLOT_COLORS = ["#f59e0b", "#ec4899", "#8b5cf6", "#06b6d4", "#10b981", "#06b6d4", "#8b5cf6", "#ec4899", "#f59e0b"];
 let plinkoBet = 10;
 let pegs = [];
@@ -1843,31 +2225,34 @@ pegs.push({ x: sx + c * colGap, y: startY + r * rowGap, row: r, glow: 0 });
 }
 requestAnimationFrame(loopPlinko);
 }
+let plinkoDropping = false;
 function dropBalls(count) {
+if (plinkoDropping) { setTicker("弹珠正在发射中，稍等一下再连发。", "#fbbf24"); return; }
 const cost = plinkoBet * count;
 if (plinkoBet <= 0 || state.balance < cost) {
 setTicker(`发射 ${count} 颗弹珠需要 ${cost} 虚拟币，当前余额不足！`, "#fb7185");
 return;
 }
+/* 单次扣款幂等：整批只扣一次款，发射窗口内拒绝重复点击扣款 */
+plinkoDropping = true;
 changeMoney(-cost, "bet", "弹珠台下注", "plinko");
 state.totalSpins += count;
 updateAllUI();
 const canvas = document.getElementById("plinkoCanvas");
 const W = canvas ? canvas.width : 420;
-const wrPlinko = freeWinRate();
 const slotGap = 40;
 const slotStartX = (W - PLINKO_SLOTS.length * slotGap) / 2;
 for (let i = 0; i < count; i++) {
 setTimeout(() => {
-let tx = null;
-if (wrPlinko > 0) {
-const winIdxes = [], loseIdxes = [];
-PLINKO_SLOTS.forEach((m, idx) => { (m > 1 ? winIdxes : loseIdxes).push(idx); });
-const want = Math.random() < wrPlinko;
-const pool = want ? winIdxes : loseIdxes;
-const idx = pool[Math.floor(Math.random() * pool.length)];
-tx = slotStartX + idx * slotGap + slotGap / 2;
+/* 批次2：落点先按二项权重抽定，再由既有物理引导动画落入该槽 */
+let r = Math.random() * 256;
+let idx = PLINKO_WEIGHTS.length - 1;
+let acc = 0;
+for (let k = 0; k < PLINKO_WEIGHTS.length; k++) {
+acc += PLINKO_WEIGHTS[k];
+if (r < acc) { idx = k; break; }
 }
+const tx = slotStartX + idx * slotGap + slotGap / 2;
 balls.push({
 x: W / 2 + (Math.random() - 0.5) * 18,
 y: 22,
@@ -1879,6 +2264,7 @@ bet: plinkoBet
 });
 document.getElementById("activeBallsCount").textContent = balls.length;
 playTone(520 + i * 35, "sine", 0.05, 0.04);
+if (i === count - 1) plinkoDropping = false;
 }, i * 120);
 }
 }
@@ -1974,27 +2360,23 @@ ctx.stroke();
 if (b.y >= slotY) {
 let idx = Math.floor((b.x - startX) / colGap);
 idx = Math.max(0, Math.min(PLINKO_SLOTS.length - 1, idx));
-const baseMult = PLINKO_SLOTS[idx];
-const mult = Math.max(0.1, Math.round(jit(baseMult, 0.25) * 10) / 10);
+const mult = PLINKO_SLOTS[idx];
 const payout = Math.round(b.bet * mult);
-const net = payout - b.bet;
 slotLit[idx] = 14;
-changeMoney(payout, "payout", "博彩派奖", "other");
-if (mult > 1) state.totalWins += 1;
-state.netProfit += net;
-document.getElementById("plinkoStatusText").textContent = mult > 1
+if (payout > 0) changeMoney(payout, "payout", "弹珠台派奖", "plinko");
+recordGameStat("plinko", b.bet, payout);
+document.getElementById("plinkoStatusText").textContent = (mult > 1
 ? `🎯 弹珠落入 [${mult}x] 槽位！单颗返还 ${payout.toLocaleString()} 币！`
-: `😅 弹珠落入 [${mult}x] 低倍槽位，单颗仅返还 ${payout.toLocaleString()} 币。`;
+: `😅 弹珠落入 [${mult}x] 槽位，单颗返还 ${payout.toLocaleString()} 币（低于本金）。`) + "｜" + settleLine(b.bet, payout);
 if (mult >= 5) {
 playWinSound(mult >= 10);
 spawnFloatScore(`+${payout.toLocaleString()} 🪙 (${mult}x)`, canvas);
 } else {
 playTone(680, "sine", 0.06, 0.05);
 }
-addHistory("win", `🔮 弹珠落入 ${mult}x`, net, `投入 ${b.bet} 返还 ${payout}`);
+addHistory("win", `🔮 弹珠落入 ${mult}x`, payout - b.bet, `投入 ${b.bet} 返还 ${payout}`);
 balls.splice(i, 1);
 document.getElementById("activeBallsCount").textContent = balls.length;
-accelerateContracts(2);
 saveState();
 updateAllUI();
 }
@@ -2039,12 +2421,13 @@ document.getElementById("gameOverStats").innerHTML =
 <div>总局数 <strong style="color:#f8fafc;">${rounds}</strong></div>
 <div>胜率 <strong style="color:#34d399;">${rate}%</strong></div>
 <div>净盈亏 <strong style="color:${net >= 0 ? "#34d399" : "#fb7185"};">${net >= 0 ? "+" : ""}${net.toLocaleString()}</strong></div>`;
+const gsEl = document.getElementById("gameOverStats");
+if (gsEl) gsEl.innerHTML += `<div>历史最高生存 <strong style="color:#f8fafc;">${state.bestDay || 0} 天</strong></div><div>历史最高余额 <strong style="color:#f8fafc;">${Math.floor(state.bestBalance || 0).toLocaleString()}</strong></div>`;
 }
 }
 function startGame(mode) {
 const isSurvival = mode === "survival";
 const target = isSurvival ? "survival" : "free";
-brokePrompted = false;
 const sl = slotsStore();
 if (state.mode && state.mode !== target) sl[state.mode] = slotSnapshot();
 const prevSlot = sl[target];
@@ -2068,9 +2451,9 @@ document.getElementById("reel1").textContent = "💎";
 document.getElementById("reel2").textContent = "👑";
 document.getElementById("reel3").textContent = "💎";
 document.getElementById("slotStatusText").textContent = "新局开始！初始 500 虚拟币已到账";
-document.getElementById("wheelStatusText").textContent = "新局开始！每局扇区权重随机";
+document.getElementById("wheelStatusText").textContent = "新局开始！扇区权重固定，概率已公示";
 document.getElementById("horseStatusText").textContent = "新局开始！请选择冠军赛马";
-document.getElementById("plinkoStatusText").textContent = "新局开始！落槽倍数每球随机浮动";
+document.getElementById("plinkoStatusText").textContent = "新局开始！落点按固定概率分布，倍率固定";
 document.getElementById("minesStatusText").textContent = "下注后点「起步下注」，然后一步一路往前走。";
 document.getElementById("minesStatusText").style.color = "#94a3b8";
 document.getElementById("minesMultLabel").textContent = "当前 1.00x";
@@ -2087,8 +2470,8 @@ updateResumeCard();
 setTicker(restored
 ? (state.mode === "survival" ? `已恢复生存模式存档：第 ${state.day || 1} 天，余额 ${Math.floor(state.balance).toLocaleString()} 币。` : `已恢复自由模式存档：余额 ${Math.floor(state.balance).toLocaleString()} 币。`)
 : (state.mode === "survival"
-? "生存模式开始：第 1 天目标 2,000 币，限时 5 分钟；达标后目标 = 昨日余额 × 5.5。贷款额度 = 余额的 80%。"
-: "自由模式开始：初始 500 币，每局胜率与赔率随机浮动，尽情玩乐！"),
+? "生存模式开始：第 1 天目标 2,000 币，限时 5 分钟；目标按固定表递增，达标判定只看达标净额（现金 − 负债 − 经营欠款）。"
+: "自由模式开始：初始 500 币，五大玩法固定概率（理论返奖率 92–96%），尽情玩乐！"),
 restored ? "#38bdf8" : (state.mode === "survival" ? "#fb7185" : "#34d399"));
 saveState();
 updateAllUI();
@@ -2101,12 +2484,18 @@ let minesActive = false;
 let minesMineIdx = [];
 let minesPos = 0;
 let minesBoomStep = -1;
-// 1 颗雷 / 6 格：活过 k 格的概率 = (6-k)/6，倍数按倒数给（略留抽水）
-// 1.15x → 1.45x → 1.9x → 2.85x → 5.6x（第 6 格必踩，只能在前 5 格收手）
-const MINES_MULTS = [1, 1.15, 1.45, 1.9, 2.85, 5.6, 5.6];
+/* 批次2：1 颗雷 / 6 格，倍率按公式 0.94 × 6/(6−k) 生成（k = 已安全走过的格数）
+   k=1..5 → 1.13 / 1.41 / 1.88 / 2.82 / 5.64，每个收手点理论 RTP 恰为 94.0%
+   最多安全走 5 步：第 6 格必有雷，走满 5 步自动结算 */
+const MINES_MULTS = [1, 1.13, 1.41, 1.88, 2.82, 5.64];
+const MINES_MAX_SAFE = 5;
 function minesMultiplier(k) {
 if (k <= 0) return 1;
-return MINES_MULTS[Math.min(k, MINES_MULTS.length - 1)];
+return MINES_MULTS[Math.min(k, MINES_MAX_SAFE)];
+}
+function minesNextSafePct(pos) {
+if (pos >= MINES_MAX_SAFE) return 0;
+return (MINES_STEPS - pos - 1) / (MINES_STEPS - pos) * 100;
 }
 function setMinesBet(val) {
 if (minesActive) return;
@@ -2140,12 +2529,14 @@ track.appendChild(cell);
 }
 function updateMinesPanel() {
 const mult = minesMultiplier(minesPos);
-document.getElementById("minesMultLabel").textContent = `当前 ${mult.toFixed(2)}x`;
+document.getElementById("minesMultLabel").textContent = minesActive
+? (minesPos >= MINES_MAX_SAFE ? `当前 ${mult.toFixed(2)}x · 已走满 5 步（第 6 格必有雷）` : `当前 ${mult.toFixed(2)}x · 下一步安全概率 ${minesNextSafePct(minesPos).toFixed(1)}%`)
+: `当前 ${mult.toFixed(2)}x`;
 const startBtn = document.getElementById("minesStartBtn");
 const walkBtn = document.getElementById("minesWalkBtn");
 const cashBtn = document.getElementById("minesCashBtn");
 startBtn.disabled = minesActive;
-walkBtn.disabled = !minesActive || minesPos >= MINES_STEPS;
+walkBtn.disabled = !minesActive || minesPos >= MINES_MAX_SAFE;
 if (minesActive && minesPos > 0) {
 cashBtn.disabled = false;
 cashBtn.textContent = `💰 收手兑现 (${mult.toFixed(2)}x · ${Math.round(minesBet * mult).toLocaleString()} 币)`;
@@ -2169,36 +2560,15 @@ minesActive = true;
 minesPos = 0;
 minesBoomStep = -1;
 minesMineIdx = [];
-const wrMines = freeWinRate();
-if (wrMines >= 0.999) {
-// 100% 中奖率：整条路不埋雷，走到第 5 格收手必赚
-} else if (wrMines > 0) {
-// 目标中奖率 p：让"安全走过 k 格"的概率正好等于 p^k
-const probs = [];
-let prev = 1;
-for (let j = 1; j <= MINES_STEPS; j++) {
-const cur = Math.pow(wrMines, j);
-probs.push(j === MINES_STEPS ? prev : prev - cur);
-prev = cur;
-}
-let r = Math.random(), idx = MINES_STEPS - 1;
-for (let j = 0; j < probs.length; j++) {
-if (r < probs[j]) { idx = j; break; }
-r -= probs[j];
-}
-minesMineIdx.push(idx);
-} else {
+/* 批次2：雷位均匀随机（自定义中奖率已停用） */
 const pool = [];
 for (let i = 0; i < MINES_STEPS; i++) pool.push(i);
 for (let k = 0; k < MINES_COUNT; k++) {
 const pick = Math.floor(Math.random() * pool.length);
 minesMineIdx.push(pool.splice(pick, 1)[0]);
 }
-}
 const st = document.getElementById("minesStatusText");
-st.textContent = minesMineIdx.length === 0
-? `🎯 100% 中奖率：本局整条路无雷，走满 5 格按 5.6x 收手即可。`
-: `🧨 ${MINES_STEPS} 格路上只埋了 1 颗雷。点「向前走一步」开始，活得越久倍数越狠：1.15x → 1.45x → 1.9x → 2.85x → 5.6x。`;
+st.textContent = `🧨 ${MINES_STEPS} 格路上只埋了 1 颗雷。点「向前走一步」开始：倍率 1.13x → 1.41x → 1.88x → 2.82x → 5.64x（每个收手点返奖率 94%）；下一步安全概率 83.3%，最多安全走 5 步，第 6 格必有雷。`;
 st.style.color = "#fbbf24";
 renderMinesTrack(false);
 updateMinesPanel();
@@ -2212,17 +2582,16 @@ const step = minesPos;
 if (minesMineIdx.indexOf(step) >= 0) {
 minesActive = false;
 minesBoomStep = step;
-state.netProfit -= minesBet;
+recordGameStat("mines", minesBet, 0);
 playTone(150, "sawtooth", 0.32, 0.09);
 renderMinesTrack(true);
 const st = document.getElementById("minesStatusText");
-st.textContent = `💥 第 ${step + 1} 格踩雷！本金 ${minesBet.toLocaleString()} 币全损。`;
+st.textContent = `💥 第 ${step + 1} 格踩雷！本金 ${minesBet.toLocaleString()} 币全损。｜${settleLine(minesBet, 0)}`;
 st.style.color = "#fb7185";
 addHistory("loss", "🧨 踩地雷阵亡", -minesBet, `第 ${step + 1} 格踩雷 · 投入 ${minesBet}`);
 setTicker(`🧨 第 ${step + 1} 格踩到地雷，损失 ${minesBet.toLocaleString()} 币！`, "#fb7185");
 updateMinesPanel();
 if (minesBet > state.balance) setMinesBet(state.balance > 0 ? Math.min(10, Math.floor(state.balance)) : 10);
-accelerateContracts(5);
 saveState();
 updateAllUI();
 return;
@@ -2232,13 +2601,13 @@ minesBoomStep = -1;
 playTone(540 + minesPos * 40, "sine", 0.07, 0.05);
 renderMinesTrack(false);
 updateMinesPanel();
-if (minesPos >= MINES_STEPS) {
+if (minesPos >= MINES_MAX_SAFE) {
 cashOutMines(true);
 return;
 }
 const mult = minesMultiplier(minesPos);
 const st = document.getElementById("minesStatusText");
-st.textContent = `✅ 过了第 ${minesPos} 格！倍数升到 ${mult.toFixed(2)}x，还能再走 ${MINES_STEPS - minesPos} 格。`;
+st.textContent = `✅ 过了第 ${minesPos} 格！当前收手倍率 ${mult.toFixed(2)}x（可兑现 ${Math.round(minesBet * mult).toLocaleString()} 币）；下一步安全概率 ${minesNextSafePct(minesPos).toFixed(1)}%，再走 ${MINES_MAX_SAFE - minesPos} 步到顶，第 6 格必有雷。`;
 st.style.color = "#34d399";
 saveState();
 updateAllUI();
@@ -2247,32 +2616,29 @@ function cashOutMines(auto) {
 if (!minesActive || minesPos <= 0) return;
 const mult = minesMultiplier(minesPos);
 const payout = Math.round(minesBet * mult);
-const net = payout - minesBet;
 changeMoney(payout, "payout", "踩地雷兑现", "mines");
-state.totalWins += 1;
-state.netProfit += net;
+recordGameStat("mines", minesBet, payout);
 minesActive = false;
 minesBoomStep = -1;
 playWinSound(mult >= 2.4);
 spawnFloatScore(`+${payout.toLocaleString()} 🪙 (${mult.toFixed(2)}x)`, document.getElementById("minesTrack"));
-addHistory("win", `🧨 踩地雷 ${mult.toFixed(2)}x`, net, `走过 ${minesPos} 格 · 投入 ${minesBet} 返还 ${payout}`);
-setTicker(`${auto ? "六格走完自动结算" : "成功收手"}：踩地雷 ${mult.toFixed(2)}x，兑现 ${payout.toLocaleString()} 币。`, "#34d399");
+addHistory("win", `🧨 踩地雷 ${mult.toFixed(2)}x`, payout - minesBet, `走过 ${minesPos} 格 · 投入 ${minesBet} 返还 ${payout}`);
+setTicker(`${auto ? "走满 5 步自动结算" : "成功收手"}：踩地雷 ${mult.toFixed(2)}x，兑现 ${payout.toLocaleString()} 币。`, "#34d399");
 const st = document.getElementById("minesStatusText");
-st.textContent = `${auto ? "🎉 走完全程！" : "💰 已收手兑现！"} ${mult.toFixed(2)}x → ${payout.toLocaleString()} 币`;
+st.textContent = `${auto ? "🎉 走满 5 步全程通过！" : "💰 已收手兑现！"} ${mult.toFixed(2)}x → ${payout.toLocaleString()} 币｜${settleLine(minesBet, payout)}`;
 st.style.color = "#34d399";
 renderMinesTrack(true);
 updateMinesPanel();
 if (minesBet > state.balance) setMinesBet(state.balance > 0 ? Math.min(10, Math.floor(state.balance)) : 10);
-accelerateContracts(5);
 saveState();
 updateAllUI();
 }
 
 
-/* ================= 💰 中央钱包 · 双模式存档 · 交易流水（schema 4） ================= */
-const SAVE_SCHEMA = 4;
+/* ================= 💰 中央钱包 · 双模式存档 · 交易流水（schema 5） ================= */
+const SAVE_SCHEMA = 5;
 const SAVE_BAK_KEY = "neon_casino_zero_dep_v3_bak";
-const MODE_SLOT_FIELDS = ["balance","debt","totalSpins","totalWins","netProfit","lentContracts","history","survivalEnded","day","dayTarget","dayStartBalance","dayDeadline","dayRemainMs","freeWinRate","city","transactions"];
+const MODE_SLOT_FIELDS = ["balance","debt","totalSpins","totalWins","netProfit","lentContracts","history","survivalEnded","day","dayTarget","dayStartBalance","dayDeadline","dayRemainMs","freeWinRate","city","transactions","loans","stats","lastEmergencyDay","brokePrompted","bestDay","bestBalance","dayStarted"];
 const TX_TYPES = { bet:"下注", payout:"派奖", loan:"贷款", repay:"还款", lend:"放贷", collect:"回款", buy:"购店", upgrade:"升级", deco:"装修", hire:"招聘", wage:"工资", purchase:"采购", repair:"维修", revenue:"营业额", opex:"经营费用", refund:"退款", other:"其他" };
 
 let __txSeq = 0;
@@ -2308,6 +2674,7 @@ function changeMoney(amount, type, desc, refId) {
   if (amt < 0 && next < 0) return { ok: false, err: "余额不足", need: Math.abs(amt) };
   state.balance = next;
   pushTx(amt, type, desc, refId);
+  if (typeof state.bestBalance !== "number" || state.balance > state.bestBalance) state.bestBalance = state.balance;
   return { ok: true, amt: amt };
 }
 function txOf(type, ref) { return (state.transactions || []).filter(function (x) { return x.type === type && (!ref || x.ref === ref); }); }
@@ -2321,7 +2688,39 @@ function slotSnapshot() {
 }
 function slotRestore(snap) {
   if (!snap || typeof snap !== "object") return false;
-  MODE_SLOT_FIELDS.forEach(function (k) { if (snap[k] !== undefined && snap[k] !== null) state[k] = snap[k]; });
+  /* 批次2：逐字段走 num()/sanitize 清洗，禁止未清洗覆盖（比照 loadState） */
+  state.balance = num(snap.balance, INITIAL_BALANCE, 0, 1e15);
+  state.debt = num(snap.debt, 0, 0, 1e15);
+  state.totalSpins = Math.floor(num(snap.totalSpins, 0, 0, 1e9));
+  state.totalWins = Math.floor(num(snap.totalWins, 0, 0, 1e9));
+  state.netProfit = num(snap.netProfit, 0, -1e15, 1e15);
+  state.lentContracts = Array.isArray(snap.lentContracts) ? snap.lentContracts.slice(0, 40).map(sanitizeContract).filter(Boolean) : [];
+  state.history = Array.isArray(snap.history) ? snap.history.slice(0, 60).map(function (h) {
+    return {
+      id: num(h && h.id, Date.now(), 0, 1e16),
+      type: str(h && h.type, 16),
+      title: str(h && h.title, 60),
+      delta: num(h && h.delta, 0, -1e15, 1e15),
+      detail: str(h && h.detail, 90),
+      time: str(h && h.time, 12)
+    };
+  }) : [];
+  state.survivalEnded = snap.survivalEnded === true;
+  state.day = Math.floor(num(snap.day, 1, 1, 1e6));
+  state.dayTarget = num(snap.dayTarget, 0, 0, 1e15);
+  state.dayStartBalance = num(snap.dayStartBalance, INITIAL_BALANCE, 0, 1e15);
+  state.dayDeadline = num(snap.dayDeadline, 0, 0, 1e16);
+  state.dayRemainMs = num(snap.dayRemainMs, 0, 0, 1e9);
+  state.freeWinRate = num(snap.freeWinRate, 0, 0, 1);
+  state.city = snap.city && typeof snap.city === "object" ? snap.city : cyDefaultCity();
+  state.transactions = Array.isArray(snap.transactions) ? snap.transactions.slice(0, 200).map(txFix).filter(Boolean) : [];
+  state.loans = sanitizeLoans(snap.loans);
+  state.stats = sanitizeStats(snap.stats);
+  state.lastEmergencyDay = Math.floor(num(snap.lastEmergencyDay, 0, 0, 1e6));
+  state.brokePrompted = snap.brokePrompted === true;
+  state.bestDay = Math.floor(num(snap.bestDay, 0, 0, 1e6));
+  state.bestBalance = num(snap.bestBalance, 0, 0, 1e15);
+  state.dayStarted = snap.dayStarted === true;
   return true;
 }
 function slotBlank(mode) {
@@ -2331,7 +2730,9 @@ function slotBlank(mode) {
     lentContracts: [], history: [], survivalEnded: false,
     day: 1, dayTarget: surv ? DAY1_TARGET : 0, dayStartBalance: INITIAL_BALANCE,
     dayDeadline: surv ? Date.now() + DAY_SECONDS * 1000 : 0, dayRemainMs: 0,
-    freeWinRate: 0, city: cyDefaultCity(), transactions: []
+    freeWinRate: 0, city: cyDefaultCity(), transactions: [],
+    loans: [], stats: statsBlank(), lastEmergencyDay: 0, brokePrompted: false,
+    bestDay: 0, bestBalance: INITIAL_BALANCE, dayStarted: surv
   };
 }
 function slotsStore() {
@@ -2567,10 +2968,18 @@ function cyNewShop(type) {
 }
 
 function cyFindShop(uid) { return cityData().shops.filter(s => s.uid === uid)[0] || null; }
+/* 已结算经营日数：以 settledIds 计数为准（与统一日期后的结算节奏一致，
+   不会因 city.day 镜像推进而虚增）；旧存档无 settledIds 记录时按已推进天数兜底，避免解锁进度倒退 */
+function cySettledDays() {
+  const c = cityData();
+  const n = Array.isArray(c.settledIds) ? c.settledIds.length : 0;
+  if (n === 0 && c.day > 1) return c.day - 1;
+  return n;
+}
 function cyLevel() {
   const c = cityData();
   const profit = c.cumRev - c.cumCost;
-  const days = c.day - 1;
+  const days = cySettledDays();
   let lv = 1;
   CY_UNLOCK.forEach(u => {
     if (profit >= u.profit && days >= u.days) lv = Math.max(lv, u.lv);
@@ -2580,9 +2989,19 @@ function cyLevel() {
 function cyAllowedShops() { return Math.min(CY_MAX_SHOPS, CY_LEVEL_SHOPS[cyLevel()] || 1); }
 
 function cyTeaCups(sh) {
-  let can = 9999;
-  CY_TYPES.tea.mats.forEach(function (m) { can = Math.min(can, Math.floor(sh.inv[m.id] || 0)); });
-  return can > 9000 ? 0 : can;
+  /* 可售杯数口径：逐款商品按配方计算可生产杯数，取最大值。
+     只要还有一款能做出来就不算停产（避免某种非全配方原料缺货时误报）。 */
+  let best = 0;
+  CY_TYPES.tea.goods.forEach(function (g) {
+    let can = Infinity;
+    Object.keys(g.need).forEach(function (k) {
+      if (!g.need[k]) return;
+      can = Math.min(can, Math.floor((sh.inv[k] || 0) / g.need[k]));
+    });
+    if (can === Infinity) can = 0;
+    if (can > best) best = can;
+  });
+  return best;
 }
 function cyUnitCost(type, gid) {
   const T = CY_TYPES[type];
@@ -2772,25 +3191,30 @@ function cySettleShop(sh) {
 }
 
 /* ---------- ⏭ 每日结算：唯一结算 ID + 事务式提交 + 幂等 ---------- */
-function cyAdvanceDay(trigger) {
-  const quiet = trigger === "survival";
-  if (state.mode === "survival" && trigger !== "survival") {
-    if (!quiet) cyToast("生存模式按天自动结算，不能手动多刷一天");
-    return false;
-  }
+/* ---------- 每日经营结算（统一游戏日期） ----------
+   核心 cySettleBusinessDay(settleDay, internal)：
+   - settleDay：要结算的经营日序号；结算 ID 沿用 settleId(mode, day)，幂等不重复发钱。
+   - internal=true：内部调用（生存日结束自动结算），全程不弹提示。
+   自由模式：手动入口结算 city.day，结算后 state.day 镜像为 city.day。
+   生存模式：手动入口停用；由 endSurvivalDay 以 internal 结算刚结束的生存日。 */
+function cySettleBusinessDay(settleDay, internal) {
+  const quiet = !!internal;
   if (!state.mode) { if (!quiet) cyToast("请先在开局页选择模式"); return false; }
   if (cySettling) { if (!quiet) cyToast("正在结算…"); return false; }
   const c = cityData();
   if (!c.shops.length) { if (!quiet) cyToast("先开一家店再营业"); return false; }
-  const sid = settleId(state.mode, c.day);
-  if (settleDone(state.mode, c.day)) {
-    if (!quiet) cyToast("第 " + c.day + " 天已经结算过了，不会重复发钱");
+  const day = Math.floor(num(settleDay, c.day, 1, 100000));
+  const sid = settleId(state.mode, day);
+  if (settleDone(state.mode, day)) {
+    if (!quiet) cyToast("第 " + day + " 天已经结算过了，不会重复发钱");
     return false;
   }
   const snapshot = cityClone();
+  const balSnapshot = state.balance;
+  let txSnapshot = null;
+  try { txSnapshot = JSON.parse(JSON.stringify(state.transactions || [])); } catch (e) { txSnapshot = null; }
   cySettling = true;
   try {
-    const day = c.day;
     let rev = 0, cogs = 0, opex = 0, traffic = 0;
     c.shops.forEach(function (sh) {
       const r = cySettleShop(sh);
@@ -2818,8 +3242,8 @@ function cyAdvanceDay(trigger) {
     cyPushTx("第" + day + "天 经营费用（工资/房租/水电）", -opex, "opex");
     if (unpaid > 0) cyPushTx("欠款挂账（资金不足部分）", 0, "note");
     settleMark(state.mode, day);
-    c.settledDay = day + 1;
-    c.day = day + 1;
+    if (c.day < day + 1) c.day = day + 1;
+    c.settledDay = c.day;
     cyLog("结算 " + sid + "：营业额 " + Math.round(rev) + " · 销售成本 " + Math.round(cogs) + " · 经营费用 " + Math.round(opex) + " · 净利 " + Math.round(profit));
     if (typeof addHistory === "function") {
       addHistory("biz", "商业帝国第 " + day + " 天结算", Math.round(profit), "营业额 " + Math.round(rev) + " · 净利 " + Math.round(profit));
@@ -2831,12 +3255,26 @@ function cyAdvanceDay(trigger) {
     if (!quiet) cyToast("第 " + day + " 天结算完成：净利 " + (profit >= 0 ? "+" : "") + Math.round(profit) + (cyAllowedShops() > lvBefore ? "，新店铺已解锁" : ""));
     return true;
   } catch (err) {
+    /* 全量回滚：城市数据 + 钱包余额 + 交易流水一并恢复，避免半结算状态残留 */
     if (snapshot) { state.city = snapshot; }
+    state.balance = balSnapshot;
+    if (txSnapshot) state.transactions = txSnapshot;
+    try { saveState(); } catch (e2) { /* 回滚落盘失败不掩盖原始错误 */ }
     if (!quiet) cyToast("结算异常，已回滚本次结算：" + (err && err.message ? err.message : "未知错误"));
     return false;
   } finally {
     cySettling = false;
   }
+}
+
+/* 手动「经营一天」入口：仅自由模式可用；生存模式随生存日结束自动结算 */
+function cyAdvanceDay() {
+  if (state.mode === "survival") { cyToast("生存模式下，经营结算将随生存日结束自动进行"); return false; }
+  if (!state.mode) { cyToast("请先在开局页选择模式"); return false; }
+  const c = cityData();
+  const ok = cySettleBusinessDay(c.day, false);
+  if (ok) state.day = c.day; /* 自由模式：state.day 镜像 city.day */
+  return ok;
 }
 
 /* ---------- 存档兼容：旧 biz 数据迁移 ---------- */
@@ -3206,7 +3644,7 @@ function cyRenderCityView() {
     '<rect width="400" height="330" fill="url(#cygrid)"/>' + g + '</svg>';
 
   let html = svg;
-  const profit = c.cumRev - c.cumCost, days = c.day - 1;
+  const profit = c.cumRev - c.cumCost, days = cySettledDays();
   const next = CY_UNLOCK.filter(function (u) { return u.lv === lv + 1; })[0];
   if (next) {
     const pct = Math.min(100, Math.round((profit / next.profit) * 100));
@@ -3275,7 +3713,7 @@ function cyRenderFin() {
     cyCell("店铺总资产", cyFmt(asset)) + cyCell("店铺负债", cyFmt(shopDebt + bankDebt)) + '</div>' +
     '<div class="cy-sub" style="margin-top:8px;">现金 = 手上能花的钱（博彩与经营共用）；净资产 = 现金 − 银行负债 + 店铺净资产；店铺资产 = 设备 + 库存 + 装修投入，不重复计入现金。</div></div>';
 
-  html += '<div class="cy-panel"><div class="cy-h">今日经营（第 ' + Math.max(1, c.day - 1) + ' 天已结算）</div>' +
+  html += '<div class="cy-panel"><div class="cy-h">今日经营（累计已结算 ' + cySettledDays() + ' 天）</div>' +
     '<div class="cy-grid3">' + cyCell("营业收入", Math.round(t.rev)) + cyCell("销售成本", Math.round(t.cogs)) + cyCell("经营费用", Math.round(t.opex)) + '</div>' +
     '<div class="cy-grid2" style="margin-top:8px;">' + cyCell("今日净利润", Math.round(t.profit)) + cyCell("今日客流", c.shops.length ? c.shops.reduce(function (a, sh) { return a + (sh.todayTraffic || 0); }, 0) : 0) + '</div>' + line + '</div>';
 
@@ -3532,7 +3970,7 @@ function cityBoot() {
     if (a === "detail") { cyDetailUid = u; cyRender(); }
     else if (a === "back") { cyDetailUid = null; cyRender(); }
     else if (a === "openpick") cyOpenPick();
-    else if (a === "adv") cyAdvanceDay("btn");
+    else if (a === "adv") cyAdvanceDay();
     else if (a === "up") cyUpgrade(u);
     else if (a === "deco") cyDeco(u);
     else if (a === "hire") cyHire(u, "clerk");
@@ -3596,7 +4034,7 @@ if (typeof cyOpen === "function") { cyOpen(); return; }
 /* ================= 生存模式：天数 / 目标 / 5 分钟限时 ================= */
 const DAY_SECONDS = 300;
 const DAY1_TARGET = 2000;
-const TARGET_RATIO = 5.5;
+/* 批次2：TARGET_RATIO 5.5 已废除，目标改用 survivalTarget() 固定表（D1 2000 → D7 16000，D8 起 ×1.30） */
 function netWorth() {
 /* 净资产 = 现金 − 银行负债 + 店铺净资产（店铺资产含设备与库存，负债含欠款挂账） */
 let bizNet = 0;
@@ -3626,27 +4064,29 @@ const t = document.getElementById("shTimer");
 t.textContent = paused ? `⏸ ${mm}:${ss}` : `${mm}:${ss}`;
 t.style.color = paused ? "#94a3b8" : (left <= 60000 ? "#fb7185" : "#fbbf24");
 const startBal = state.dayStartBalance || INITIAL_BALANCE;
-const span = Math.max(1, (state.dayTarget || DAY1_TARGET) - startBal);
-const nw = netWorth();
-const pct = Math.max(0, Math.min(100, ((nw - startBal) / span) * 100));
+const target = state.dayTarget || DAY1_TARGET;
+const span = Math.max(1, target - startBal);
+const cn = survivalCashNet();
+const pct = Math.max(0, Math.min(100, ((cn - startBal) / span) * 100));
 document.getElementById("shProgress").style.width = pct + "%";
 const nextBtn = document.getElementById("nextDayBtn");
 if (nextBtn) {
-const reached = nw >= (state.dayTarget || DAY1_TARGET);
+const reached = cn >= target;
 nextBtn.disabled = !reached;
-nextBtn.title = reached ? "已达标，点我提前进入下一天（目标按净资产 × 5.5 重算）" : `还差 ${Math.max(0, Math.floor((state.dayTarget || DAY1_TARGET) - nw)).toLocaleString()} 币达标`;
+nextBtn.title = reached ? "已达标，点我提前进入下一天（目标按固定表递增）" : `还差 ${Math.max(0, Math.floor(target - cn)).toLocaleString()} 币达标（按达标净额·现金口径）`;
 }
 const nwEl = document.getElementById("shNetWorth");
 if (nwEl) {
-nwEl.textContent = Math.floor(nw).toLocaleString();
-nwEl.style.color = nw >= 0 ? "#38bdf8" : "#fb7185";
+nwEl.textContent = Math.floor(cn).toLocaleString();
+nwEl.style.color = cn >= 0 ? "#38bdf8" : "#fb7185";
 }
 }
 function advanceDayManually() {
 if (state.mode !== "survival" || state.survivalEnded) return;
 const target = state.dayTarget || DAY1_TARGET;
-if (netWorth() < target) {
-setTicker(`今日目标还差 ${Math.max(0, Math.floor(target - netWorth())).toLocaleString()} 币（按净资产计算），达标后才能开启下一天。`, "#fb7185");
+const cn = survivalCashNet();
+if (cn < target) {
+setTicker(`今日目标还差 ${Math.max(0, Math.floor(target - cn)).toLocaleString()} 币（按达标净额·现金口径：现金 − 银行负债 − 经营欠款），达标后才能开启下一天。`, "#fb7185");
 return;
 }
 endSurvivalDay();
@@ -3654,26 +4094,34 @@ endSurvivalDay();
 function endSurvivalDay() {
 if (state.mode !== "survival" || state.survivalEnded) return;
 const target = state.dayTarget || DAY1_TARGET;
-try { cyAdvanceDay("survival"); } catch (e) { /* 城市结算失败不阻断生存流程 */ }
-const nw = netWorth();
-if (nw >= target) {
 const finishedDay = state.day || 1;
-const nextTarget = Math.max(Math.round(nw * TARGET_RATIO), target + 1);
+/* 统一游戏日期：先结算刚结束的这个生存日（internal 调用、幂等），再走达标/结束判定，确保结算入账不丢失 */
+try { cySettleBusinessDay(finishedDay, true); } catch (e) { /* 城市结算失败不阻断生存流程 */ }
+const cn = survivalCashNet();
+if (cn >= target) {
+const nextTarget = survivalTarget(finishedDay + 1);
 state.day = finishedDay + 1;
-state.dayStartBalance = nw;
+/* 统一日期镜像：city.day 跟上新的生存日（无店未结算的日子也保持一致） */
+const cc = cityData();
+if (cc.day < state.day) { cc.day = state.day; cc.settledDay = cc.day; }
+state.dayStartBalance = cn;
 state.dayTarget = nextTarget;
 state.dayDeadline = Date.now() + DAY_SECONDS * 1000;
-brokePrompted = false;
+state.dayRemainMs = 0;
+state.dayStarted = true;
+state.brokePrompted = false;
+if (finishedDay > (state.bestDay || 0)) state.bestDay = finishedDay;
 addHistory("win", `🎯 第 ${finishedDay} 天达标`, 0,
-`净资产 ${Math.floor(nw).toLocaleString()} ≥ 目标 ${target.toLocaleString()} · 第 ${state.day} 天目标 ${nextTarget.toLocaleString()}`);
-setTicker(`🎯 第 ${finishedDay} 天达标！进入第 ${state.day} 天：新目标 ${nextTarget.toLocaleString()} 币（昨日余额 × 5.5），限时 5 分钟。`, "#34d399");
+`达标净额（现金） ${Math.floor(cn).toLocaleString()} ≥ 目标 ${target.toLocaleString()} · 第 ${state.day} 天目标 ${nextTarget.toLocaleString()}（固定表）`);
+setTicker(`🎯 第 ${finishedDay} 天达标！进入第 ${state.day} 天：新目标 ${nextTarget.toLocaleString()} 币（固定表），限时 5 分钟。`, "#34d399");
 playWinSound(true);
 saveState();
 updateAllUI();
 } else {
+if (finishedDay - 1 > (state.bestDay || 0)) state.bestDay = finishedDay - 1;
 state.survivalEnded = true;
 saveState();
-openStartScreen(true, `第 ${state.day || 1} 天 5 分钟到，净资产 ${Math.floor(nw).toLocaleString()} 币，未达到目标 ${target.toLocaleString()} 币。`);
+openStartScreen(true, `第 ${state.day || 1} 天 5 分钟到，达标净额（现金） ${Math.floor(cn).toLocaleString()} 币，未达到目标 ${target.toLocaleString()} 币。`);
 }
 }
 function isOnTable() {
@@ -3693,19 +4141,36 @@ return state.dayRemainMs || 0;
 function resumeSurvivalClock() {
 if (state.mode !== "survival" || state.survivalEnded) return;
 if (state.dayDeadline) return;
-const remain = (state.dayRemainMs && state.dayRemainMs > 0) ? state.dayRemainMs : DAY_SECONDS * 1000;
-state.dayDeadline = Date.now() + remain;
+if (state.dayStarted) {
+/* 批次2：已开局但剩余时间为 0 = 离线/暂停期间已过期，直接走当天结算，不再重置 300 秒 */
+if ((state.dayRemainMs || 0) > 0) {
+state.dayDeadline = Date.now() + state.dayRemainMs;
+state.dayRemainMs = 0;
+saveState();
+renderSurvivalHud();
+} else {
+endSurvivalDay();
+}
+return;
+}
+state.dayStarted = true;
+state.dayDeadline = Date.now() + DAY_SECONDS * 1000;
 state.dayRemainMs = 0;
 saveState();
 renderSurvivalHud();
 }
 function tickSurvival() {
+tickPlayTime();
 if (state.mode !== "survival" || state.survivalEnded) {
 renderSurvivalHud();
 return;
 }
 if (!isOnTable()) {
 pauseSurvivalClock();
+renderSurvivalHud();
+return;
+}
+if (uiPaused) {
 renderSurvivalHud();
 return;
 }
@@ -3716,19 +4181,20 @@ return;
 renderSurvivalHud();
 if (Date.now() >= state.dayDeadline) endSurvivalDay();
 }
-let brokePrompted = false;
+let uiPaused = false;
 function maybePromptBroke() {
 if (state.mode !== "survival" || state.survivalEnded) return;
-if (brokePrompted) return;
-if (state.balance >= 10) { brokePrompted = false; return; }
+if (state.brokePrompted) return;
+if (state.balance >= 10) { state.brokePrompted = false; return; }
 if (isSlotSpinning || isWheelSpinning || isHorseRacing || minesActive) return;
 const ov = document.getElementById("startOverlay");
 if (ov && !ov.classList.contains("hidden")) return;
-brokePrompted = true;
+state.brokePrompted = true;
 const capEl = document.getElementById("brokeCapText");
 if (capEl) capEl.textContent = loanCap().toLocaleString();
 openModal("brokeModal");
-setTicker("💸 余额不足下注了，生存模式不会直接结束——先去银行贷款续命。", "#fbbf24");
+setTicker("💸 余额不足下注了，生存模式不会直接结束——先去银行贷款续命（紧急贷款每天限一笔）。", "#fbbf24");
+saveState();
 }
 /* ================= 主页与存档 ================= */
 function settleMinesForHome() {
@@ -3861,13 +4327,7 @@ const confirmLoanBtn = document.getElementById("confirmLoanBtn");
 if (confirmLoanBtn) confirmLoanBtn.onclick = () => takeBankLoan();
 document.querySelectorAll(".wr-btn").forEach(btn => {
 btn.onclick = () => {
-state.freeWinRate = Number(btn.dataset.wr) || 0;
-applyWinRateUI();
-saveState();
-const v = state.freeWinRate;
-setTicker(v > 0
-? `自由模式中奖率已设为 ${Math.round(v * 100)}%（仅自由模式生效，生存模式不受影响）。`
-: "已切回默认中奖率（真实赌场口径，老虎机约 30% 出奖）。", "#fbbf24");
+setTicker("自定义中奖率已停用：五大玩法已改为固定概率（理论返奖率 92–96%），开奖不再受本面板影响。", "#94a3b8");
 };
 });
 document.querySelectorAll("[data-loan]").forEach(btn => {
@@ -3907,6 +4367,7 @@ btn.onclick = () => setSlotBet(Number(btn.dataset.bet));
 });
 document.getElementById("slotAllInBtn").onclick = () => {
 if (state.balance <= 0) { setTicker("余额为 0，请先借款或重置！", "#fb7185"); return; }
+if (!window.confirm(`梭哈确认：将全部余额 ${Math.floor(state.balance).toLocaleString()} 币一次下注，本局最大可能损失 = ${Math.floor(state.balance).toLocaleString()} 币。确定梭哈？`)) return;
 setSlotBet(Math.floor(state.balance));
 document.getElementById("slotBetLabel").textContent = `${Math.floor(state.balance).toLocaleString()} (梭哈)`;
 };
@@ -3916,6 +4377,7 @@ btn.onclick = () => setWheelBet(Number(btn.dataset.bet));
 });
 document.getElementById("wheelAllInBtn").onclick = () => {
 if (state.balance <= 0) { setTicker("余额为 0，请先借款或重置！", "#fb7185"); return; }
+if (!window.confirm(`梭哈确认：将全部余额 ${Math.floor(state.balance).toLocaleString()} 币一次下注，本局最大可能损失 = ${Math.floor(state.balance).toLocaleString()} 币。确定梭哈？`)) return;
 setWheelBet(Math.floor(state.balance));
 document.getElementById("wheelBetLabel").textContent = `${Math.floor(state.balance).toLocaleString()} (梭哈)`;
 };
@@ -3925,6 +4387,7 @@ btn.onclick = () => setHorseBet(Number(btn.dataset.bet));
 });
 document.getElementById("horseAllInBtn").onclick = () => {
 if (state.balance <= 0) { setTicker("余额为 0，请先借款或重置！", "#fb7185"); return; }
+if (!window.confirm(`梭哈确认：将全部余额 ${Math.floor(state.balance).toLocaleString()} 币一次下注，本局最大可能损失 = ${Math.floor(state.balance).toLocaleString()} 币。确定梭哈？`)) return;
 setHorseBet(Math.floor(state.balance));
 document.getElementById("horseBetLabel").textContent = `${Math.floor(state.balance).toLocaleString()} (梭哈)`;
 };
@@ -3940,6 +4403,7 @@ btn.onclick = () => setMinesBet(Number(btn.dataset.bet));
 document.getElementById("minesAllInBtn").onclick = () => {
 if (minesActive) return;
 if (state.balance <= 0) { setTicker("余额为 0，请先借款或重置！", "#fb7185"); return; }
+if (!window.confirm(`梭哈确认：将全部余额 ${Math.floor(state.balance).toLocaleString()} 币一次下注，本局最大可能损失 = ${Math.floor(state.balance).toLocaleString()} 币。确定梭哈？`)) return;
 setMinesBet(Math.floor(state.balance));
 document.getElementById("minesBetLabel").textContent = `${Math.floor(state.balance).toLocaleString()} (梭哈)`;
 };
@@ -3969,6 +4433,28 @@ closeModal("homeMenuModal");
 setTicker("继续当前牌桌。", "#34d399");
 };
 document.getElementById("resumeGameBtn").onclick = resumeSavedGame;
+const pauseBtn = document.getElementById("pauseGameBtn");
+if (pauseBtn) pauseBtn.onclick = () => {
+uiPaused = true;
+pauseSurvivalClock();
+openModal("pauseOverlay");
+setTicker("⏸ 游戏已暂停（生存计时已停，街机区已锁定）。", "#94a3b8");
+};
+const resumePauseBtn = document.getElementById("resumePauseBtn");
+if (resumePauseBtn) resumePauseBtn.onclick = () => {
+closeModal("pauseOverlay");
+uiPaused = false;
+if (state.mode === "survival" && !state.survivalEnded && isOnTable()) resumeSurvivalClock();
+setTicker("▶️ 继续游戏。", "#34d399");
+};
+const rgCloseBtn = document.getElementById("rgCloseBtn");
+if (rgCloseBtn) rgCloseBtn.onclick = () => {
+closeModal("rgModal");
+const po = document.getElementById("pauseOverlay");
+uiPaused = !!(po && !po.classList.contains("hidden"));
+if (!uiPaused && state.mode === "survival" && !state.survivalEnded && isOnTable()) resumeSurvivalClock();
+};
+addMaxLossNotes();
 document.getElementById("openModeBtn").onclick = () => {
 playTone(520, "sine", 0.06, 0.05);
 openStartScreen(false);
@@ -3991,7 +4477,7 @@ setInterval(tickSurvival, 1000);
 document.addEventListener("visibilitychange", () => {
 if (document.hidden) {
 pauseSurvivalClock();
-} else if (isOnTable()) {
+} else if (isOnTable() && !uiPaused) {
 resumeSurvivalClock();
 }
 });
@@ -4010,9 +4496,9 @@ updateAllUI();
 openStartScreen(false);
 } else {
 if (state.mode === "survival" && !state.survivalEnded) {
-if (!state.dayTarget) state.dayTarget = DAY1_TARGET;
+if (!state.dayTarget) state.dayTarget = survivalTarget(state.day || 1);
 if (!state.day || state.day < 1) state.day = 1;
-if (!state.dayDeadline && !state.dayRemainMs) state.dayRemainMs = DAY_SECONDS * 1000;
+/* 批次2：dayDeadline/dayRemainMs 皆为 0 且 dayStarted 时，表示离线期间已过期——保留 0，交由 resumeSurvivalClock 走当天结算，不再重置 300 秒 */
 }
 openStartScreen(false);
 pauseSurvivalClock();
@@ -4030,6 +4516,24 @@ navigator.serviceWorker.register("./sw.js").catch(() => {});
 });
 }
 </script>
+<div id="pauseOverlay" class="modal-backdrop hidden" style="z-index:9800;">
+<div class="modal-box" style="max-width:360px; text-align:center;">
+<div style="font-size:38px; margin-bottom:6px;">⏸</div>
+<h3 style="font-size:18px; font-weight:900; margin-bottom:8px;">游戏已暂停</h3>
+<p style="font-size:12.5px; color:#94a3b8; line-height:1.75; margin-bottom:14px;">
+生存计时已暂停，街机区已锁定。休息一下，准备好再回来。
+</p>
+<button id="resumePauseBtn" class="action-big-btn" style="background:linear-gradient(135deg,#38bdf8,#22d3ee); color:#06283d;">▶️ 继续游戏</button>
+</div>
+</div>
+<div id="rgModal" class="modal-backdrop hidden" style="z-index:9900;">
+<div class="modal-box" style="max-width:400px; text-align:center;">
+<div style="font-size:38px; margin-bottom:6px;">🛑</div>
+<h3 id="rgTitle" style="font-size:18px; font-weight:900; margin-bottom:8px; color:#fbbf24;">休息一下</h3>
+<p id="rgBody" style="font-size:12.5px; color:#94a3b8; line-height:1.75; margin-bottom:14px;"></p>
+<button id="rgCloseBtn" class="action-big-btn" style="background:linear-gradient(135deg,#38bdf8,#22d3ee); color:#06283d;">知道了</button>
+</div>
+</div>
 <div id="rewardModal" class="modal-backdrop hidden" style="z-index:9999;">
 <div class="modal-box">
 <div class="modal-head">
