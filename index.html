@@ -774,10 +774,16 @@ dayStartBalance: INITIAL_BALANCE,
 dayDeadline: 0,
 dayRemainMs: 0,
 freeWinRate: 0,
-biz: { day: 1, units: [], history: [], log: [], pop: 0, orders: 0 }
+schema: 4,
+slots: { free: null, survival: null },
+transactions: []
 };
 function saveState() {
 try {
+if (state.mode && state.slots) { state.slots[state.mode] = slotSnapshot(); }
+state.schema = SAVE_SCHEMA;
+if (!state.transactions) state.transactions = [];
+if (state.transactions.length > 200) state.transactions.length = 200;
 localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 } catch (e) {}
 }
@@ -843,24 +849,28 @@ time: str(h && h.time, 12)
 state.lentContracts = Array.isArray(parsed.lentContracts)
 ? parsed.lentContracts.slice(0, 40).map(sanitizeContract).filter(Boolean)
 : [];
-const pb = parsed.biz && typeof parsed.biz === "object" ? parsed.biz : {};
-state.biz = {
-day: Math.floor(num(pb.day, 1, 1, 1e6)),
-units: Array.isArray(pb.units)
-? pb.units.filter(function (u) { return u && typeof u.id === "string" && u.id.length > 0 && u.id.length <= 20; })
-.slice(0, 60).map(function (u) { return { uid: str(u.uid, 12), id: u.id, cost: num(u.cost, 0, 0, 1e12) }; })
-: [],
-history: Array.isArray(pb.history) ? pb.history.slice(0, 60) : [],
-log: Array.isArray(pb.log)
-? pb.log.slice(0, 50).map(function (l) {
-return { t: str(l && l.t, 80), c: LOG_COLORS.indexOf(l && l.c) >= 0 ? l.c : "#94a3b8" };
-})
-: [],
-pop: Math.floor(num(pb.pop, 0, 0, 100)),
-orders: Math.floor(num(pb.orders, 0, 0, 5))
-};
+/* 旧 biz 快照只留作一次性迁移用，不进入任何结算 */
+state.__legacyBiz = parsed.biz && typeof parsed.biz === "object" ? parsed.biz : null;
 state.city = parsed.city && typeof parsed.city === "object" ? parsed.city : cyDefaultCity();
 try { cityData(); } catch (e) { state.city = cyDefaultCity(); }
+state.schema = Math.floor(num(parsed.schema, 0, 0, 999));
+state.transactions = Array.isArray(parsed.transactions) ? parsed.transactions.slice(0, 200).map(txFix).filter(Boolean) : [];
+state.slots = parsed.slots && typeof parsed.slots === "object"
+? { free: parsed.slots.free && typeof parsed.slots.free === "object" ? parsed.slots.free : null,
+    survival: parsed.slots.survival && typeof parsed.slots.survival === "object" ? parsed.slots.survival : null }
+: { free: null, survival: null };
+/* 双槽为准：当前模式的槽是权威数据，装载后覆盖顶层镜像 */
+if (state.mode && state.slots[state.mode] && typeof state.slots[state.mode] === "object") {
+slotRestore(state.slots[state.mode]);
+if (Array.isArray(state.slots[state.mode].transactions)) state.transactions = state.slots[state.mode].transactions;
+}
+if (state.schema < SAVE_SCHEMA) {
+/* v3 → v4：先原样备份，再把当前活跃模式装进自己的槽，另一个模式留待新开 */
+try { localStorage.setItem(SAVE_BAK_KEY, raw); } catch (e) {}
+state.schema = SAVE_SCHEMA;
+if (state.mode) { state.slots[state.mode] = null; saveState(); }
+console.log("save-migrated-v3-to-v4");
+}
 } catch (e) {
 /* 存档损坏：保留原数据不动，本次按默认状态开局，避免误删用户进度 */
 }
@@ -907,7 +917,7 @@ detail: detail,
 time: timeStr
 });
 if (state.history.length > 60) state.history.length = 60;
-if (type === "win" || type === "loss") bizAddOrder();
+
 }
 function updateAllUI() {
 applyWinRateUI();
@@ -922,7 +932,6 @@ document.getElementById("lentReceivableDisplay").textContent = receivable.toLoca
 const readyTag = document.getElementById("readyCollectTag");
 if (readyCount > 0) readyTag.classList.remove("hidden");
 else readyTag.classList.add("hidden");
-refreshBizBtnLabel();
 document.getElementById("statSpins").textContent = state.totalSpins;
 const rate = state.totalSpins > 0 ? Math.round((state.totalWins / state.totalSpins) * 100) + "%" : "0%";
 document.getElementById("statWinRate").textContent = rate;
@@ -1052,7 +1061,8 @@ setTicker(`单笔可贷额度为余额的 80%，本笔按 ${amount.toLocaleStrin
 }
 const interest = Math.round(amount * 0.1);
 const totalAddDebt = amount + interest;
-state.balance += amount;
+const mLoan = changeMoney(amount, "loan", "银行贷款入账", "bank");
+if (!mLoan.ok) { setTicker("借款失败：" + mLoan.err, "#fb7185"); return; }
 state.debt += totalAddDebt;
 playTone(580, "sine", 0.12, 0.07);
 addHistory("loan", `🏦 银行借款 +${amount}`, amount, `计10%利息，总负债增加 ${totalAddDebt}`);
@@ -1075,7 +1085,7 @@ return;
 }
 const targetPay = full ? state.debt : Math.max(1, Math.ceil(state.debt / 2));
 const actualPay = Math.min(state.balance, targetPay);
-state.balance -= actualPay;
+changeMoney(-actualPay, "repay", "偿还银行贷款", "bank");
 state.debt -= actualPay;
 playWinSound(false);
 addHistory("repay", `💸 偿还银行贷款`, -actualPay, `剩余负债 ${state.debt.toLocaleString()} 币`);
@@ -1088,8 +1098,12 @@ updateAllUI();
 function executeResetAll() {
 const keepMode = state.mode || "free";
 const isSurv = keepMode === "survival";
+const keepSlots = state.slots || { free: null, survival: null };
 state = {
 mode: keepMode,
+slots: keepSlots,
+schema: SAVE_SCHEMA,
+transactions: [],
 balance: INITIAL_BALANCE,
 debt: 0,
 totalSpins: 0,
@@ -1102,7 +1116,9 @@ day: 1,
 dayTarget: isSurv ? DAY1_TARGET : 0,
 dayStartBalance: INITIAL_BALANCE,
 dayDeadline: isSurv ? Date.now() + DAY_SECONDS * 1000 : 0,
-dayRemainMs: 0
+dayRemainMs: 0,
+freeWinRate: 0,
+city: cyDefaultCity()
 };
 minesActive = false;
 minesPos = 0;
@@ -1200,7 +1216,9 @@ const borrower = BORROWERS.find(b => b.id === selectedBorrowerId) || BORROWERS[0
 const interestRate = borrower.interest;
 const interest = Math.round(principal * interestRate);
 const totalReturn = principal + interest;
-state.balance -= principal;
+const mLend = changeMoney(-principal, "lend", "放贷出资 · " + borrower.name, "lend");
+if (!mLend.ok) { setTicker("放贷失败：" + mLend.err, "#fb7185"); return; }
+
 state.lentContracts.unshift({
 id: "c_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
 borrowerName: borrower.name,
@@ -1252,7 +1270,7 @@ const idx = state.lentContracts.findIndex(c => c.id === id);
 if (idx === -1) return;
 const c = state.lentContracts[idx];
 if (c.status !== "ready") return;
-state.balance += c.totalReturn;
+changeMoney(c.totalReturn, "collect", "收回放贷本息 · " + c.borrowerName, "lend");
 state.netProfit += c.interest;
 state.lentContracts.splice(idx, 1);
 playWinSound(true);
@@ -1273,7 +1291,7 @@ if (c.status !== "overdue") return;
 const fullRecover = Math.random() < 0.78;
 const recovered = fullRecover ? c.totalReturn : Math.round(c.principal * 1.25);
 const profit = recovered - c.principal;
-state.balance += recovered;
+changeMoney(recovered, "collect", "强制催收回款 · " + c.borrowerName, "lend");
 state.netProfit += profit;
 state.lentContracts.splice(idx, 1);
 playWinSound(false);
@@ -1400,7 +1418,7 @@ return;
 }
 isSlotSpinning = true;
 const bet = slotBet;
-state.balance -= bet;
+changeMoney(-bet, "bet", "老虎机下注", "slot");
 state.totalSpins += 1;
 updateAllUI();
 const btn = document.getElementById("spinSlotBtn");
@@ -1479,7 +1497,7 @@ boxEls.forEach(b => b.classList.add("win-glow"));
 if (mult > 0) {
 const payout = Math.round(bet * mult);
 const net = payout - bet;
-state.balance += payout;
+changeMoney(payout, "payout", "老虎机派奖 · " + winName, "slot");
 state.totalWins += 1;
 state.netProfit += net;
 statusEl.textContent = `🎉 恭喜中奖！${winName}，赢得 ${payout.toLocaleString()} 虚拟币！`;
@@ -1563,7 +1581,7 @@ return;
 }
 isWheelSpinning = true;
 const bet = wheelBet;
-state.balance -= bet;
+changeMoney(-bet, "bet", "转盘下注", "wheel");
 state.totalSpins += 1;
 updateAllUI();
 const btn = document.getElementById("spinWheelBtn");
@@ -1618,7 +1636,7 @@ const effMult = hit.mult > 0 ? round2(jit(hit.mult, 0.15)) : 0;
 const payout = Math.round(bet * effMult);
 const net = payout - bet;
 if (payout > 0) {
-state.balance += payout;
+changeMoney(payout, "payout", "博彩派奖", "other");
 state.totalWins += 1;
 state.netProfit += net;
 statusEl.textContent = `🎉 指针命中 [${hit.label}] → 本局实际 ${effMult}x，赢得 ${payout.toLocaleString()} 虚拟币！`;
@@ -1720,7 +1738,7 @@ const raceOdds = round2(jit(chosen.odds, 0.25));
 const speedJitter = HORSES.map(() => rnd(0.9, 1.1));
 const wrHorse = freeWinRate();
 const wantWin = wrHorse > 0 ? (Math.random() < wrHorse) : null;
-state.balance -= bet;
+changeMoney(-bet, "bet", "赛马下注 · " + chosen.name, "horse");
 state.totalSpins += 1;
 updateAllUI();
 playTone(620, "sawtooth", 0.14, 0.06);
@@ -1764,7 +1782,7 @@ const winHorse = HORSES[leader];
 if (winHorse.id === chosen.id) {
 const payout = Math.round(bet * raceOdds);
 const net = payout - bet;
-state.balance += payout;
+changeMoney(payout, "payout", "赛马派奖", "horse");
 state.totalWins += 1;
 state.netProfit += net;
 statusEl.textContent = `🏆 【${winHorse.name}】率先冲线！本局赔率 ${raceOdds}x，赢得 ${payout.toLocaleString()} 虚拟币！`;
@@ -1831,7 +1849,7 @@ if (plinkoBet <= 0 || state.balance < cost) {
 setTicker(`发射 ${count} 颗弹珠需要 ${cost} 虚拟币，当前余额不足！`, "#fb7185");
 return;
 }
-state.balance -= cost;
+changeMoney(-cost, "bet", "弹珠台下注", "plinko");
 state.totalSpins += count;
 updateAllUI();
 const canvas = document.getElementById("plinkoCanvas");
@@ -1961,7 +1979,7 @@ const mult = Math.max(0.1, Math.round(jit(baseMult, 0.25) * 10) / 10);
 const payout = Math.round(b.bet * mult);
 const net = payout - b.bet;
 slotLit[idx] = 14;
-state.balance += payout;
+changeMoney(payout, "payout", "博彩派奖", "other");
 if (mult > 1) state.totalWins += 1;
 state.netProfit += net;
 document.getElementById("plinkoStatusText").textContent = mult > 1
@@ -2025,24 +2043,18 @@ document.getElementById("gameOverStats").innerHTML =
 }
 function startGame(mode) {
 const isSurvival = mode === "survival";
+const target = isSurvival ? "survival" : "free";
 brokePrompted = false;
-state = {
-mode: isSurvival ? "survival" : "free",
-balance: INITIAL_BALANCE,
-debt: 0,
-totalSpins: 0,
-totalWins: 0,
-netProfit: 0,
-lentContracts: [],
-history: [],
-survivalEnded: false,
-day: 1,
-dayTarget: isSurvival ? DAY1_TARGET : 0,
-dayStartBalance: INITIAL_BALANCE,
-dayDeadline: isSurvival ? Date.now() + DAY_SECONDS * 1000 : 0,
-dayRemainMs: 0,
-city: cyDefaultCity()
-};
+const sl = slotsStore();
+if (state.mode && state.mode !== target) sl[state.mode] = slotSnapshot();
+const prevSlot = sl[target];
+const keepSlots = { free: sl.free, survival: sl.survival };
+const restored = !!prevSlot;
+state = { mode: target, slots: keepSlots, schema: SAVE_SCHEMA, transactions: [] };
+if (restored) { slotRestore(prevSlot); state.transactions = prevSlot.transactions || []; }
+else { slotRestore(slotBlank(target)); }
+state.mode = target;
+state.schema = SAVE_SCHEMA;
 minesActive = false;
 minesPos = 0;
 minesBoomStep = -1;
@@ -2064,16 +2076,20 @@ document.getElementById("minesStatusText").style.color = "#94a3b8";
 document.getElementById("minesMultLabel").textContent = "当前 1.00x";
 renderMinesTrack(false);
 updateMinesPanel();
+if (!restored) {
 addHistory("reset", state.mode === "survival" ? "💀 进入生存模式" : "🎲 进入自由模式", 0,
 state.mode === "survival" ? "初始 500 币 · 第 1 天目标 2,000 币 · 限时 5 分钟" : "初始 500 币 · 自由借贷");
+}
 document.getElementById("startOverlay").classList.add("hidden");
 const appRoot = document.getElementById("appRoot");
 if (appRoot) appRoot.classList.remove("pre-start");
 updateResumeCard();
-setTicker(state.mode === "survival"
+setTicker(restored
+? (state.mode === "survival" ? `已恢复生存模式存档：第 ${state.day || 1} 天，余额 ${Math.floor(state.balance).toLocaleString()} 币。` : `已恢复自由模式存档：余额 ${Math.floor(state.balance).toLocaleString()} 币。`)
+: (state.mode === "survival"
 ? "生存模式开始：第 1 天目标 2,000 币，限时 5 分钟；达标后目标 = 昨日余额 × 5.5。贷款额度 = 余额的 80%。"
-: "自由模式开始：初始 500 币，每局胜率与赔率随机浮动，尽情玩乐！",
-state.mode === "survival" ? "#fb7185" : "#34d399");
+: "自由模式开始：初始 500 币，每局胜率与赔率随机浮动，尽情玩乐！"),
+restored ? "#38bdf8" : (state.mode === "survival" ? "#fb7185" : "#34d399"));
 saveState();
 updateAllUI();
 }
@@ -2147,7 +2163,7 @@ if (minesBet <= 0 || state.balance < minesBet) {
 setTicker("虚拟积分不足！先去玩别的赢币，或到银行贷款。", "#fb7185");
 return;
 }
-state.balance -= minesBet;
+changeMoney(-minesBet, "bet", "踩地雷下注", "mines");
 state.totalSpins += 1;
 minesActive = true;
 minesPos = 0;
@@ -2232,7 +2248,7 @@ if (!minesActive || minesPos <= 0) return;
 const mult = minesMultiplier(minesPos);
 const payout = Math.round(minesBet * mult);
 const net = payout - minesBet;
-state.balance += payout;
+changeMoney(payout, "payout", "踩地雷兑现", "mines");
 state.totalWins += 1;
 state.netProfit += net;
 minesActive = false;
@@ -2252,13 +2268,114 @@ saveState();
 updateAllUI();
 }
 
-/* ================= 🏙️ 商业帝国 · 城市经营（第一版） ================= */
+
+/* ================= 💰 中央钱包 · 双模式存档 · 交易流水（schema 4） ================= */
+const SAVE_SCHEMA = 4;
+const SAVE_BAK_KEY = "neon_casino_zero_dep_v3_bak";
+const MODE_SLOT_FIELDS = ["balance","debt","totalSpins","totalWins","netProfit","lentContracts","history","survivalEnded","day","dayTarget","dayStartBalance","dayDeadline","dayRemainMs","freeWinRate","city","transactions"];
+const TX_TYPES = { bet:"下注", payout:"派奖", loan:"贷款", repay:"还款", lend:"放贷", collect:"回款", buy:"购店", upgrade:"升级", deco:"装修", hire:"招聘", wage:"工资", purchase:"采购", repair:"维修", revenue:"营业额", opex:"经营费用", refund:"退款", other:"其他" };
+
+let __txSeq = 0;
+function txId() { return "t" + Date.now().toString(36) + "_" + (++__txSeq).toString(36) + Math.random().toString(36).slice(2, 5); }
+
+function txFix(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const amt = num(raw.amt, 0, -1e12, 1e12);
+  return {
+    id: (typeof raw.id === "string" && raw.id.length >= 4 && raw.id.length <= 40) ? raw.id : txId(),
+    mode: raw.mode === "survival" ? "survival" : "free",
+    amt: Math.round(amt * 100) / 100,
+    type: typeof raw.type === "string" ? raw.type.slice(0, 12) : "other",
+    desc: (typeof raw.desc === "string" ? raw.desc.slice(0, 60) : ""),
+    ref: (typeof raw.ref === "string" ? raw.ref.slice(0, 24) : ""),
+    t: num(raw.t, 0, 0, 1e15),
+    d: num(raw.d, 0, 0, 1e9)
+  };
+}
+function pushTx(amt, type, desc, refId) {
+  if (!state.transactions) state.transactions = [];
+  const tx = txFix({ id: txId(), mode: state.mode || "free", amt: amt, type: type, desc: desc, ref: refId || "", t: Date.now(), d: (state.city ? cityData().day : (state.day || 1)) });
+  state.transactions.unshift(tx);
+  if (state.transactions.length > 200) state.transactions.length = 200;
+  return tx;
+}
+/* 唯一资金入口：任何模块改钱包都必须走这里 */
+function changeMoney(amount, type, desc, refId) {
+  const amt = Math.round(Number(amount) * 100) / 100;
+  if (!isFinite(amt) || amt === 0) return { ok: true, amt: 0 };
+  if (!state.mode) return { ok: false, err: "未开局" };
+  const next = Math.round((state.balance + amt) * 100) / 100;
+  if (amt < 0 && next < 0) return { ok: false, err: "余额不足", need: Math.abs(amt) };
+  state.balance = next;
+  pushTx(amt, type, desc, refId);
+  return { ok: true, amt: amt };
+}
+function txOf(type, ref) { return (state.transactions || []).filter(function (x) { return x.type === type && (!ref || x.ref === ref); }); }
+function wallet() { return state.balance; }
+
+/* ---------- 双模式存档槽：顶层字段仍是"当前模式视图"，旧代码零改动 ---------- */
+function slotSnapshot() {
+  const o = {};
+  MODE_SLOT_FIELDS.forEach(function (k) { o[k] = state[k]; });
+  return o;
+}
+function slotRestore(snap) {
+  if (!snap || typeof snap !== "object") return false;
+  MODE_SLOT_FIELDS.forEach(function (k) { if (snap[k] !== undefined && snap[k] !== null) state[k] = snap[k]; });
+  return true;
+}
+function slotBlank(mode) {
+  const surv = mode === "survival";
+  return {
+    balance: INITIAL_BALANCE, debt: 0, totalSpins: 0, totalWins: 0, netProfit: 0,
+    lentContracts: [], history: [], survivalEnded: false,
+    day: 1, dayTarget: surv ? DAY1_TARGET : 0, dayStartBalance: INITIAL_BALANCE,
+    dayDeadline: surv ? Date.now() + DAY_SECONDS * 1000 : 0, dayRemainMs: 0,
+    freeWinRate: 0, city: cyDefaultCity(), transactions: []
+  };
+}
+function slotsStore() {
+  if (!state.slots || typeof state.slots !== "object") state.slots = { free: null, survival: null };
+  return state.slots;
+}
+/* 切模式：先存当前槽，再装载目标槽（无则新局） */
+function switchMode(mode) {
+  const target = mode === "survival" ? "survival" : "free";
+  const sl = slotsStore();
+  if (state.mode && state.mode !== target) sl[state.mode] = slotSnapshot();
+  const snap = sl[target];
+  const keep = { free: sl.free, survival: sl.survival };
+  state = { mode: target, slots: keep, schema: SAVE_SCHEMA, transactions: [] };
+  if (snap) { slotRestore(snap); state.transactions = snap.transactions || []; }
+  else { slotRestore(slotBlank(target)); }
+  state.mode = target;
+  state.schema = SAVE_SCHEMA;
+  saveState();
+  return !snap;
+}
+/* ---------- 每天唯一结算 ID + 幂等守卫 ---------- */
+function settleId(mode, day) { return (mode || "free") + "_" + day; }
+function settleDone(mode, day) {
+  const c = cityData();
+  if (!Array.isArray(c.settledIds)) c.settledIds = [];
+  return c.settledIds.indexOf(settleId(mode, day)) >= 0;
+}
+function settleMark(mode, day) {
+  const c = cityData();
+  if (!Array.isArray(c.settledIds)) c.settledIds = [];
+  c.settledIds.push(settleId(mode, day));
+  if (c.settledIds.length > 40) c.settledIds.splice(0, c.settledIds.length - 40);
+}
+function cityClone() { try { return JSON.parse(JSON.stringify(state.city)); } catch (e) { return null; } }
+
+/* ================= 🏙️ 商业帝国 · 城市经营 ================= */
 const CY_MAX_SHOPS = 4;
 const CY_LEVEL_SHOPS = { 1: 1, 2: 2, 3: 3, 4: 4 };
+/* 解锁：净利 + 经营天数双条件，游戏内推进天数才计数，与手机系统时间无关 */
 const CY_UNLOCK = [
-  { lv: 2, profit: 500, days: 3 },
-  { lv: 3, profit: 1600, days: 6 },
-  { lv: 4, profit: 4200, days: 11 }
+  { lv: 2, profit: 600, days: 3 },
+  { lv: 3, profit: 2000, days: 6 },
+  { lv: 4, profit: 5000, days: 11 }
 ];
 const CY_INFO = {
   tea: { name: "奶茶店", icon: "🧋", color: "#f472b6" },
@@ -2267,68 +2384,94 @@ const CY_INFO = {
 };
 const CY_TYPES = {
   tea: {
-    cost: 300, rent: 20, perStaff: 52, baseTraffic: 70,
+    cost: 320, rent: 20, baseTraffic: 74, perStaff: 46,
     mats: [
       { id: "leaf", n: "茶叶", u: "份", c: 3 },
       { id: "milk", n: "牛奶", u: "份", c: 2 },
       { id: "pearl", n: "珍珠", u: "份", c: 1.5 },
+      { id: "syrup", n: "糖浆", u: "份", c: 1 },
+      { id: "fruit", n: "水果", u: "份", c: 5 },
       { id: "cup", n: "杯材", u: "个", c: 1 }
     ],
     goods: [
-      { id: "ptea", n: "珍珠奶茶", ref: 14, w: 0.62, need: { leaf: 1, milk: 1, pearl: 1, cup: 1 } },
-      { id: "ftea", n: "果粒茶", ref: 16, w: 0.38, need: { leaf: 1, milk: 0, pearl: 1, cup: 1 } }
+      { id: "ptea", n: "珍珠奶茶", ref: 14, w: 0.26, need: { leaf: 1, milk: 1, pearl: 1, syrup: 1, cup: 1 } },
+      { id: "mtea", n: "原味奶茶", ref: 12, w: 0.24, need: { leaf: 1, milk: 1, syrup: 1, cup: 1 } },
+      { id: "ftea", n: "鲜果茶", ref: 17, w: 0.22, need: { leaf: 1, fruit: 1, syrup: 1, cup: 1 } },
+      { id: "ctea", n: "奶盖茶", ref: 16, w: 0.16, need: { leaf: 1, milk: 2, syrup: 1, cup: 1 } },
+      { id: "dtea", n: "双拼奶茶", ref: 18, w: 0.12, need: { leaf: 1, milk: 1, pearl: 1, syrup: 1, cup: 1 } }
     ],
-    initInv: { leaf: 60, milk: 40, pearl: 60, cup: 60 },
-    initPrice: { ptea: 14, ftea: 16 }
+    initInv: { leaf: 70, milk: 60, pearl: 40, syrup: 50, fruit: 24, cup: 80 },
+    initPrice: { ptea: 14, mtea: 12, ftea: 17, ctea: 16, dtea: 18 }
   },
   net: {
-    cost: 650, rent: 30, hours: 14, elec: 0.42, fixCost: 24, perMachine: 88,
-    initMachines: 10, initPrice: { net: 5 }
+    cost: 680, rent: 30, hours: 14, elec: 0.42, fixCost: 26, addCost: 120, upCost: 210,
+    initDevices: 8, initPrice: { net: 6 }
   },
   store: {
-    cost: 280, rent: 16, baseTraffic: 150,
+    cost: 300, rent: 16, baseTraffic: 148,
     goods: [
-      { id: "water", n: "饮用水", ref: 2, w: 0.30, c: 1.0 },
-      { id: "noodle", n: "泡面", ref: 5, w: 0.25, c: 3.2 },
-      { id: "bread", n: "面包", ref: 4, w: 0.20, c: 2.5 },
-      { id: "snack", n: "零食", ref: 3.5, w: 0.15, c: 2.2 },
-      { id: "daily", n: "日用品", ref: 12, w: 0.10, c: 8.5 }
+      { id: "water", n: "饮用水", ref: 2, w: 0.20, c: 1.0, loss: 0.008 },
+      { id: "hot", n: "热饮", ref: 3.5, w: 0.16, c: 2.0, loss: 0.012 },
+      { id: "noodle", n: "泡面", ref: 5, w: 0.16, c: 3.2, loss: 0.008 },
+      { id: "snack", n: "零食", ref: 3.5, w: 0.16, c: 2.2, loss: 0.01 },
+      { id: "stat", n: "文具", ref: 6, w: 0.14, c: 3.6, loss: 0.006 },
+      { id: "fresh", n: "鲜食", ref: 8, w: 0.15, c: 5.0, loss: 0.04 },
+      { id: "daily", n: "日用品", ref: 12, w: 0.11, c: 8.5, loss: 0.006 }
     ],
-    initStock: { water: 40, noodle: 34, bread: 28, snack: 24, daily: 14 },
-    initPrice: { water: 2, noodle: 5, bread: 4, snack: 3.5, daily: 12 }
+    initStock: { water: 40, hot: 30, noodle: 30, snack: 30, stat: 20, fresh: 16, daily: 14 },
+    initPrice: { water: 2, hot: 3.5, noodle: 5, snack: 3.5, stat: 6, fresh: 8, daily: 12 }
   }
 };
 const CY_STAFF_NAMES = ["小林", "阿May", "小周", "阿杰", "小陈", "阿欣", "小杨", "阿Ken"];
+/* 店长效率 1.45、日薪 96；店员效率 1.0、日薪按产业 */
 const CY_WAGE = { tea: 56, net: 72, store: 58 };
+const CY_MGR_WAGE = 96;
+const CY_ROLE_EFF = { mgr: 1.45, clerk: 1.0 };
 
 let cyTab = "city";
 let cyDetailUid = null;
 let cyPickType = null;
 let cySettling = false;
+let cyPending = { key: "", t: 0 };
 
 function cyDefaultCity() {
-  return { day: 1, shops: [], cumRev: 0, cumCost: 0, debt: 0, tx: [], log: [], settledDay: 1, migrated: 0 };
+  return {
+    day: 1, shops: [], cumRev: 0, cumCogs: 0, cumOpex: 0, cumCost: 0,
+    debt: 0, tx: [], log: [], settledDay: 1, settledIds: [], migrated: 0
+  };
 }
 function cyClamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
 function cyJit(k) { return 1 + (Math.random() - 0.5) * k; }
 function cyFmt(v) { return Math.floor(v).toLocaleString(); }
 function cyMoney(v) { const r = Math.round(v * 10) / 10; return (r < 0 ? "-" : "") + Math.abs(r).toLocaleString(); }
+/* 二次确认：4 秒内再点一次同键才执行 */
+function cyConfirm(key, msg) {
+  const now = Date.now();
+  if (cyPending.key === key && now - cyPending.t < 4000) { cyPending.key = ""; return true; }
+  cyPending.key = key; cyPending.t = now;
+  cyToast(msg + "（4 秒内再点一次确认）");
+  return false;
+}
 
 function cityData() {
   if (!state.city || typeof state.city !== "object") state.city = cyDefaultCity();
   const c = state.city;
-  c.day = num(c.day, 1, 1, 100000);
+  c.day = Math.floor(num(c.day, 1, 1, 100000));
   c.settledDay = num(c.settledDay, 1, 0, 100000);
   c.cumRev = num(c.cumRev, 0, 0, 1e12);
-  c.cumCost = num(c.cumCost, 0, 0, 1e12);
+  c.cumCogs = num(c.cumCogs, 0, 0, 1e12);
+  c.cumOpex = num(c.cumOpex, 0, 0, 1e12);
+  c.cumCost = num(c.cumCost, num(c.cumCogs, 0, 0, 1e12) + num(c.cumOpex, 0, 0, 1e12), 0, 1e12);
   c.debt = num(c.debt, 0, 0, 1e12);
   c.migrated = num(c.migrated, 0, 0, 1);
   if (!Array.isArray(c.shops)) c.shops = [];
   c.shops = c.shops.slice(0, CY_MAX_SHOPS).map(cyShopFix).filter(Boolean);
   if (!Array.isArray(c.tx)) c.tx = [];
-  c.tx = c.tx.slice(0, 60);
+  c.tx = c.tx.slice(0, 80);
   if (!Array.isArray(c.log)) c.log = [];
   c.log = c.log.slice(0, 30);
+  if (!Array.isArray(c.settledIds)) c.settledIds = [];
+  c.settledIds = c.settledIds.filter(function (x) { return typeof x === "string" && x.length < 24; }).slice(-40);
   return c;
 }
 
@@ -2337,62 +2480,88 @@ function cyShopFix(raw) {
   const type = CY_INFO[raw.type] ? raw.type : null;
   if (!type) return null;
   const T = CY_TYPES[type];
+  const rev0 = num(raw.todayRev, 0, 0, 1e12);
+  const cogs0 = num(raw.todayCogs, 0, 0, 1e12);
+  const opex0 = num(raw.todayOpex, num(raw.todayCost, 0, 0, 1e12), 0, 1e12);
   const sh = {
     uid: (typeof raw.uid === "string" && raw.uid.length >= 4 && raw.uid.length <= 20) ? raw.uid : "s" + Math.random().toString(36).slice(2, 8),
     type: type,
-    lv: num(raw.lv, 1, 1, 4),
-    deco: num(raw.deco, 0, 0, 3),
-    satisfy: num(raw.satisfy, 70, 20, 100),
+    lv: Math.floor(num(raw.lv, 1, 1, 4)),
+    deco: Math.floor(num(raw.deco, 0, 0, 3)),
+    satisfy: num(raw.satisfy, type === "net" ? 62 : 72, 20, 100),
     open: raw.open === false ? false : true,
-    todayRev: num(raw.todayRev, 0, 0, 1e12),
-    todayCost: num(raw.todayCost, 0, 0, 1e12),
-    todayProfit: num(raw.todayProfit, num(raw.todayRev, 0, 0, 1e12) - num(raw.todayCost, 0, 0, 1e12), -1e12, 1e12),
+    todayRev: rev0,
+    todayCogs: cogs0,
+    todayOpex: opex0,
+    todayCost: rev0 === 0 && cogs0 === 0 && opex0 === 0 ? 0 : Math.round((cogs0 + opex0) * 100) / 100,
+    todayProfit: Math.round((rev0 - cogs0 - opex0) * 100) / 100,
+    todayTraffic: Math.floor(num(raw.todayTraffic, 0, 0, 1e6)),
     cumRev: num(raw.cumRev, 0, 0, 1e12),
-    cumCost: num(raw.cumCost, 0, 0, 1e12),
+    cumCogs: num(raw.cumCogs, 0, 0, 1e12),
+    cumOpex: num(raw.cumOpex, num(raw.cumCost, 0, 0, 1e12), 0, 1e12),
+    cumCost: num(raw.cumCogs, 0, 0, 1e12) + num(raw.cumOpex, num(raw.cumCost, 0, 0, 1e12), 0, 1e12),
     invest: num(raw.invest, 0, 0, 1e12),
-    ops: num(raw.ops, 0, 0, 1e9)
+    debt: num(raw.debt, 0, 0, 1e12),
+    ops: Math.floor(num(raw.ops, 0, 0, 1e9))
   };
   if (type === "tea") {
     sh.inv = {};
-    T.mats.forEach(m => { sh.inv[m.id] = num(raw.inv && raw.inv[m.id], 0, 0, 9999); });
+    T.mats.forEach(function (m) { sh.inv[m.id] = num(raw.inv && raw.inv[m.id], 0, 0, 9999); });
     sh.prices = {};
-    T.goods.forEach(g => { sh.prices[g.id] = num(raw.prices && raw.prices[g.id], g.ref, 3, 99); });
-    sh.machines = 0;
-    sh.broken = 0;
+    T.goods.forEach(function (g) { sh.prices[g.id] = num(raw.prices && raw.prices[g.id], g.ref, 3, 99); });
     sh.stock = {};
+    sh.devices = [];
   } else if (type === "net") {
-    sh.machines = num(raw.machines, T.initMachines, 4, 40);
-    sh.broken = num(raw.broken, 0, 0, sh.machines);
-    sh.prices = { net: num(raw.prices && raw.prices.net, 5, 1, 60) };
+    sh.devices = [];
+    if (Array.isArray(raw.devices)) {
+      raw.devices.slice(0, 40).forEach(function (d) {
+        if (!d || typeof d !== "object") return;
+        sh.devices.push({ lv: Math.floor(num(d.lv, 1, 1, 3)), dur: num(d.dur, 100, 0, 100) });
+      });
+    }
+    if (!sh.devices.length) {
+      const n = Math.floor(num(raw.machines, T.initDevices, 2, 40));
+      const bkn = Math.floor(num(raw.broken, 0, 0, n));
+      for (let i = 0; i < n; i++) sh.devices.push({ lv: 1, dur: i < bkn ? 0 : 100 });
+    }
+    sh.prices = { net: num(raw.prices && raw.prices.net, T.initPrice.net, 1, 60) };
     sh.inv = {};
     sh.stock = {};
   } else {
     sh.stock = {};
-    T.goods.forEach(g => { sh.stock[g.id] = num(raw.stock && raw.stock[g.id], 0, 0, 9999); });
+    T.goods.forEach(function (g) { sh.stock[g.id] = num(raw.stock && raw.stock[g.id], 0, 0, 9999); });
     sh.prices = {};
-    T.goods.forEach(g => { sh.prices[g.id] = num(raw.prices && raw.prices[g.id], g.ref, 0.5, 99); });
+    T.goods.forEach(function (g) { sh.prices[g.id] = num(raw.prices && raw.prices[g.id], g.ref, 0.5, 99); });
     sh.inv = {};
-    sh.machines = 0;
-    sh.broken = 0;
+    sh.devices = [];
   }
   if (!Array.isArray(raw.staff)) sh.staff = [];
-  else sh.staff = raw.staff.slice(0, 6).map(x => ({
-    n: (str(x && x.n, 8) || "店员"),
-    w: num(x && x.w, CY_WAGE[type], 20, 300)
-  }));
+  else sh.staff = raw.staff.slice(0, 6).map(function (x) {
+    const role = (x && (x.role === "mgr" || x.role === "clerk")) ? x.role : "clerk";
+    return {
+      n: (str(x && x.n, 8) || "店员"),
+      role: role,
+      w: num(x && x.w, role === "mgr" ? CY_MGR_WAGE : CY_WAGE[type], 20, 300),
+      eff: num(x && x.eff, CY_ROLE_EFF[role], 0.5, 2)
+    };
+  });
   return sh;
 }
 
 function cyNewShop(type) {
   const T = CY_TYPES[type];
-  const base = { uid: "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), type: type, lv: 1, deco: 0, satisfy: type === "net" ? 62 : 72, open: true, todayRev: 0, todayCost: 0, cumRev: 0, cumCost: 0, invest: 0, ops: 0 };
+  const base = {
+    uid: "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+    type: type, lv: 1, deco: 0, satisfy: type === "net" ? 62 : 72, open: true,
+    todayRev: 0, todayCogs: 0, todayOpex: 0, todayCost: 0, todayProfit: 0, todayTraffic: 0,
+    cumRev: 0, cumCogs: 0, cumOpex: 0, cumCost: 0, invest: 0, debt: 0, ops: 0
+  };
   const sh = Object.assign(base, {
     inv: type === "tea" ? Object.assign({}, T.initInv) : {},
     stock: type === "store" ? Object.assign({}, T.initStock) : {},
     prices: Object.assign({}, T.initPrice),
-    machines: type === "net" ? T.initMachines : 0,
-    broken: 0,
-    staff: [{ n: CY_STAFF_NAMES[Math.floor(Math.random() * CY_STAFF_NAMES.length)], w: CY_WAGE[type] }]
+    devices: type === "net" ? Array.from({ length: T.initDevices }, function () { return { lv: 1, dur: 100 }; }) : [],
+    staff: [{ n: CY_STAFF_NAMES[Math.floor(Math.random() * CY_STAFF_NAMES.length)], role: "clerk", w: CY_WAGE[type], eff: 1 }]
   });
   return cyShopFix(sh);
 }
@@ -2412,10 +2581,21 @@ function cyAllowedShops() { return Math.min(CY_MAX_SHOPS, CY_LEVEL_SHOPS[cyLevel
 
 function cyTeaCups(sh) {
   let can = 9999;
-  CY_TYPES.tea.mats.forEach(function (m) {
-    can = Math.min(can, Math.floor(sh.inv[m.id] || 0));
-  });
+  CY_TYPES.tea.mats.forEach(function (m) { can = Math.min(can, Math.floor(sh.inv[m.id] || 0)); });
   return can > 9000 ? 0 : can;
+}
+function cyUnitCost(type, gid) {
+  const T = CY_TYPES[type];
+  const g = (T.goods || []).filter(function (x) { return x.id === gid; })[0];
+  if (!g || !g.need) return 0;
+  return Object.keys(g.need).reduce(function (acc, k) {
+    const m = T.mats.filter(function (x) { return x.id === k; })[0];
+    return acc + (m ? m.c * g.need[k] : 0);
+  }, 0);
+}
+function cyStaffEff(sh) {
+  if (!sh.staff.length) return 0;
+  return sh.staff.reduce(function (a, x) { return a + num(x.eff, 1, 0.5, 2); }, 0);
 }
 function cyShopAlert(sh) {
   if (!sh.open) return "暂停营业";
@@ -2423,13 +2603,18 @@ function cyShopAlert(sh) {
     const can = cyTeaCups(sh);
     if (can <= 0) return "缺料停产";
     if (can < 20) return "原料仅够 " + can + " 杯";
+    if (!sh.staff.length) return "无员工，产能不足";
   } else if (sh.type === "store") {
     const out = CY_TYPES.store.goods.filter(function (g) { return (sh.stock[g.id] || 0) <= 0; }).length;
     if (out >= 3) return "严重缺货 " + out + " 种";
     if (out > 0) return out + " 种商品缺货";
   } else {
-    if (sh.broken >= sh.machines) return "全部设备故障";
-    if (sh.broken > 0) return sh.broken + " 台设备故障";
+    const total = sh.devices.length;
+    const down = sh.devices.filter(function (d) { return d.dur <= 0; }).length;
+    if (down >= total && total > 0) return "全部设备故障";
+    if (down > 0) return down + " 台设备故障";
+    const low = sh.devices.filter(function (d) { return d.dur > 0 && d.dur < 30; }).length;
+    if (low > 0) return low + " 台设备耐久偏低";
   }
   return "";
 }
@@ -2437,26 +2622,28 @@ function cyShopAsset(sh) {
   const T = CY_TYPES[sh.type];
   let v = T.cost + sh.invest;
   if (sh.type === "tea") {
-    T.mats.forEach(m => { v += (sh.inv[m.id] || 0) * m.c; });
+    T.mats.forEach(function (m) { v += (sh.inv[m.id] || 0) * m.c; });
   } else if (sh.type === "store") {
-    T.goods.forEach(g => { v += (sh.stock[g.id] || 0) * g.c; });
+    T.goods.forEach(function (g) { v += (sh.stock[g.id] || 0) * g.c; });
   } else {
-    v += sh.machines * 40;
+    sh.devices.forEach(function (d) { v += 120 + (d.lv - 1) * 180; v += (d.dur / 100) * 30; });
   }
   return Math.round(v);
 }
-function cyAsset() { return cityData().shops.reduce((s, sh) => s + cyShopAsset(sh), 0); }
-function cyStaffWage(sh) { return sh.staff.reduce((s, x) => s + x.w, 0); }
+function cyAsset() { return cityData().shops.reduce(function (s, sh) { return s + cyShopAsset(sh); }, 0); }
+function cyShopDebt() { return cityData().shops.reduce(function (s, sh) { return s + (sh.debt || 0); }, 0); }
+function cyStaffWage(sh) { return sh.staff.reduce(function (s, x) { return s + x.w; }, 0); }
 function cyToday() {
   const c = cityData();
-  let rev = 0, cost = 0;
-  c.shops.forEach(sh => { rev += sh.todayRev; cost += sh.todayCost; });
-  return { rev: rev, cost: cost, profit: rev - cost };
+  let rev = 0, cogs = 0, opex = 0;
+  c.shops.forEach(function (sh) { rev += sh.todayRev; cogs += sh.todayCogs; opex += sh.todayOpex; });
+  const cost = cogs + opex;
+  return { rev: rev, cogs: cogs, opex: opex, cost: cost, profit: rev - cost };
 }
 function cyPushTx(t, a, k) {
   const c = cityData();
   c.tx.unshift({ d: c.day, t: t, a: Math.round(a * 100) / 100, k: k });
-  if (c.tx.length > 60) c.tx.length = 60;
+  if (c.tx.length > 80) c.tx.length = 80;
 }
 function cyLog(t) {
   const c = cityData();
@@ -2464,110 +2651,128 @@ function cyLog(t) {
   if (c.log.length > 30) c.log.length = 30;
 }
 
-/* ---------- 👩‍🍳 奶茶店结算 ---------- */
+/* ---------- 👩‍🍳 奶茶店：客流×满意度×价格弹性，被员工产能与原料双截断 ---------- */
 function cySettleTea(sh) {
   const T = CY_TYPES.tea;
-  const staff = sh.staff.length;
-  const cap = staff > 0 ? staff * T.perStaff : 8;
+  const eff = cyStaffEff(sh);
+  const cap = eff > 0 ? eff * T.perStaff : 8;
   const lvBonus = 1 + 0.16 * (sh.lv - 1);
-  let pfSum = 0, wSum = 0;
-  T.goods.forEach(g => {
+  let pfNum = 0, wSum = 0;
+  T.goods.forEach(function (g) {
     const p = num(sh.prices[g.id], g.ref, 3, 99);
-    pfSum += g.w * cyClamp(1.55 - (p / g.ref) * 0.55, 0.25, 1.65);
+    pfNum += g.w * cyClamp(1.55 - (p / g.ref) * 0.55, 0.25, 1.7);
     wSum += g.w;
   });
-  const pf = wSum > 0 ? pfSum / wSum : 1;
+  const pf = wSum > 0 ? pfNum / wSum : 1;
   const demand = Math.round(T.baseTraffic * (sh.satisfy / 100) * pf * lvBonus * cyJit(0.22));
-  const cap2 = Math.min(demand, cap);
-  let rev = 0, sold = 0, lost = 0;
-  T.goods.forEach(g => {
-    let want = Math.round(cap2 * g.w);
+  const traffic = Math.round(Math.min(demand, cap));
+  let rev = 0, cogs = 0, sold = 0, lost = 0;
+  T.goods.forEach(function (g) {
+    const want = Math.round(traffic * g.w);
     if (want <= 0) return;
     let can = want;
-    Object.keys(g.need).forEach(k => {
+    Object.keys(g.need).forEach(function (k) {
       if (!g.need[k]) return;
       can = Math.min(can, Math.floor((sh.inv[k] || 0) / g.need[k]));
     });
     can = Math.max(0, can);
     const p = num(sh.prices[g.id], g.ref, 3, 99);
+    const uc = cyUnitCost("tea", g.id);
     rev += can * p;
+    cogs += can * uc;
     sold += can;
     lost += want - can;
-    Object.keys(g.need).forEach(k => {
+    Object.keys(g.need).forEach(function (k) {
       if (g.need[k]) sh.inv[k] = Math.max(0, (sh.inv[k] || 0) - can * g.need[k]);
     });
   });
-  const cost = cyStaffWage(sh) + T.rent;
-  return { rev: rev, cost: cost, sold: sold, lost: lost, extra: "售出 " + sold + " 杯" };
+  const opex = cyStaffWage(sh) + T.rent;
+  const total = sold + lost;
+  const lostRatio = total > 0 ? lost / total : 0;
+  let d = -lostRatio * 9 + sh.deco * 0.7 + (eff >= 2 ? 1.4 : 0) - (eff === 0 ? 4 : 0);
+  sh.satisfy = cyClamp(sh.satisfy + (d === 0 ? 0.5 : d), 25, 100);
+  return { rev: rev, cogs: cogs, opex: opex, sold: sold, traffic: traffic, note: "售出 " + sold + " 杯 · 客流 " + traffic };
 }
 
-/* ---------- 💻 网咖结算 ---------- */
+/* ---------- 💻 网咖：可用机位×营业时长×上座率，设备等级与耐久直接决定接待力 ---------- */
 function cySettleNet(sh) {
   const T = CY_TYPES.net;
-  const machines = num(sh.machines, T.initMachines, 4, 40);
-  const broken = cyClamp(num(sh.broken, 0, 0, machines), 0, machines);
-  const usable = machines - broken;
-  const price = num(sh.prices.net, 5, 1, 60);
-  const occ = cyClamp(0.30 + sh.satisfy / 200 + (7 - price) / 24 + (sh.lv - 1) * 0.05 - (broken / machines) * 0.45, 0.05, 1);
+  const total = sh.devices.length;
+  const usable = sh.devices.filter(function (d) { return d.dur > 0; }).length;
+  const avgLv = total ? sh.devices.reduce(function (a, d) { return a + d.lv; }, 0) / total : 1;
+  const price = num(sh.prices.net, T.initPrice.net, 1, 60);
+  const faultRatio = total ? (total - usable) / total : 1;
+  const occ = cyClamp(0.34 + sh.satisfy / 210 + (8 - price) / 26 + (avgLv - 1) * 0.07 - faultRatio * 0.5, 0.05, 1);
   const seats = usable * T.hours;
   const cust = Math.round(seats * occ * cyJit(0.18));
-  const rev = cust * price;
+  const rev = Math.round(cust * price * (1 + 0.1 * (avgLv - 1)));
   const elec = Math.round(usable * T.hours * T.elec * 10) / 10;
-  const cost = cyStaffWage(sh) + T.rent + elec;
-  if (Math.random() < 0.5 && broken < machines) sh.broken = broken + 1;
-  if (usable > 0 && sh.satisfy < 60 && Math.random() < 0.4) sh.broken = Math.min(machines, sh.broken + 1);
-  return { rev: rev, cost: cost, sold: cust, lost: 0, extra: "机时 " + cust + "h · 上座 " + Math.round(occ * 100) + "%" };
+  const opex = cyStaffWage(sh) + T.rent + elec;
+  /* 耐久损耗：等级越高越耐用；低耐久机器有概率彻底趴窝 */
+  sh.devices.forEach(function (d) {
+    if (d.dur <= 0) return;
+    const wear = (4.5 + (3 - d.lv) * 2.5) * cyJit(0.4);
+    d.dur = Math.round(Math.max(0, d.dur - wear) * 10) / 10;
+    if (d.dur < 15 && Math.random() < 0.3) d.dur = 0;
+  });
+  const down = sh.devices.filter(function (d) { return d.dur <= 0; }).length;
+  let d = -down * 2.5 + sh.deco * 0.7 + (sh.devices.length ? 0.6 : 0) - (avgLv >= 2 ? 0 : 0);
+  sh.satisfy = cyClamp(sh.satisfy + d, 25, 100);
+  return { rev: rev, cogs: 0, opex: opex, sold: cust, traffic: cust, note: "机时 " + cust + "h · 上座 " + Math.round(occ * 100) + "% · 可用机 " + usable + "/" + total };
 }
 
-/* ---------- 🏪 便利店结算 ---------- */
+/* ---------- 🏪 便利店：SKU 购买概率×客流，缺货不计销量 ---------- */
 function cySettleStore(sh) {
   const T = CY_TYPES.store;
-  const traffic = T.baseTraffic * (sh.satisfy / 100) * (1 + 0.18 * (sh.lv - 1)) * cyJit(0.2);
-  let rev = 0, sold = 0, lost = 0, lossVal = 0;
-  T.goods.forEach(g => {
+  const traffic = Math.round(T.baseTraffic * (sh.satisfy / 100) * (1 + 0.18 * (sh.lv - 1)) * cyJit(0.2));
+  let rev = 0, cogs = 0, sold = 0, lost = 0;
+  T.goods.forEach(function (g) {
     const p = num(sh.prices[g.id], g.ref, 0.5, 99);
-    const pf = cyClamp(1.45 - (p / g.ref) * 0.45, 0.2, 1.7);
-    const want = Math.round(traffic * g.w * pf);
+    const prob = cyClamp(1.4 - (p / g.ref) * 0.5, 0.25, 1.6);
+    const want = Math.round(traffic * g.w * prob);
     const stock = num(sh.stock[g.id], 0, 0, 9999);
-    const can = Math.min(want, stock);
+    const can = Math.max(0, Math.min(want, stock));
     sh.stock[g.id] = stock - can;
     rev += can * p;
+    cogs += can * g.c;
     sold += can;
     lost += want - can;
-    lossVal += sh.stock[g.id] * g.c * 0.015;
+    /* 损耗：鲜食 4%、其余按品类，计入销售成本（存货损失） */
+    const lossQty = Math.floor(sh.stock[g.id] * (g.loss || 0.008));
+    if (lossQty > 0) { sh.stock[g.id] -= lossQty; cogs += lossQty * g.c; }
   });
-  const cost = cyStaffWage(sh) + T.rent + Math.round(lossVal * 10) / 10;
-  return { rev: rev, cost: cost, sold: sold, lost: lost, extra: "售出 " + sold + " 件" };
+  const opex = cyStaffWage(sh) + T.rent;
+  const total = sold + lost;
+  const lostRatio = total > 0 ? lost / total : 0;
+  sh.satisfy = cyClamp(sh.satisfy + (sh.deco * 0.7 - lostRatio * 8 + (sh.staff.length ? 0.6 : -4)), 25, 100);
+  return { rev: rev, cogs: cogs, opex: opex, sold: sold, traffic: traffic, note: "售出 " + sold + " 件 · 客流 " + traffic };
 }
 
 function cySettleShop(sh) {
   if (!sh.open) {
-    sh.todayRev = 0;
-    sh.todayCost = cyStaffWage(sh);
-    sh.todayProfit = -sh.todayCost;
-    sh.cumCost += sh.todayCost;
-    sh.ops += 1;
-    return { rev: 0, cost: sh.todayCost, profit: -sh.todayCost, note: "歇业（工资照付）" };
+    const opex = cyStaffWage(sh) + CY_TYPES[sh.type].rent * 0.5;
+    sh.todayRev = 0; sh.todayCogs = 0; sh.todayOpex = Math.round(opex * 100) / 100;
+    sh.todayCost = sh.todayOpex; sh.todayProfit = -sh.todayOpex; sh.todayTraffic = 0;
+    sh.cumOpex += sh.todayOpex; sh.cumCost += sh.todayOpex; sh.ops += 1;
+    return { rev: 0, cogs: 0, opex: opex, sold: 0, traffic: 0, note: "歇业（工资照付）" };
   }
   const r = sh.type === "tea" ? cySettleTea(sh) : (sh.type === "net" ? cySettleNet(sh) : cySettleStore(sh));
   sh.todayRev = Math.round(r.rev * 100) / 100;
-  sh.todayCost = Math.round(r.cost * 100) / 100;
-  sh.todayProfit = Math.round((r.rev - r.cost) * 100) / 100;
+  sh.todayCogs = Math.round((r.cogs || 0) * 100) / 100;
+  sh.todayOpex = Math.round((r.opex || 0) * 100) / 100;
+  sh.todayCost = Math.round((sh.todayCogs + sh.todayOpex) * 100) / 100;
+  sh.todayProfit = Math.round((sh.todayRev - sh.todayCost) * 100) / 100;
+  sh.todayTraffic = r.traffic || 0;
   sh.cumRev += sh.todayRev;
-  sh.cumCost += sh.todayCost;
+  sh.cumCogs += sh.todayCogs;
+  sh.cumOpex += sh.todayOpex;
+  sh.cumCost = Math.round((sh.cumCogs + sh.cumOpex) * 100) / 100;
   sh.ops += 1;
-  const total = r.sold + r.lost;
-  const lostRatio = total > 0 ? r.lost / total : 0;
-  let d = -lostRatio * 9 + sh.deco * 0.6;
-  if (sh.staff.length === 0) d -= 4;
-  if (d === 0) d = 0.4;
-  sh.satisfy = cyClamp(sh.satisfy + d, 25, 100);
-  return { rev: sh.todayRev, cost: sh.todayCost, profit: sh.todayProfit, note: r.extra };
+  return { rev: sh.todayRev, cogs: sh.todayCogs, opex: sh.todayOpex, profit: sh.todayProfit, note: r.note };
 }
 
-/* ---------- ⏭ 每日结算（统一钱包，防重复） ---------- */
+/* ---------- ⏭ 每日结算：唯一结算 ID + 事务式提交 + 幂等 ---------- */
 function cyAdvanceDay(trigger) {
-  const c = cityData();
   const quiet = trigger === "survival";
   if (state.mode === "survival" && trigger !== "survival") {
     if (!quiet) cyToast("生存模式按天自动结算，不能手动多刷一天");
@@ -2575,38 +2780,49 @@ function cyAdvanceDay(trigger) {
   }
   if (!state.mode) { if (!quiet) cyToast("请先在开局页选择模式"); return false; }
   if (cySettling) { if (!quiet) cyToast("正在结算…"); return false; }
-  if (c.settledDay > c.day) { if (!quiet) cyToast("这笔账已经结过了"); return false; }
+  const c = cityData();
   if (!c.shops.length) { if (!quiet) cyToast("先开一家店再营业"); return false; }
+  const sid = settleId(state.mode, c.day);
+  if (settleDone(state.mode, c.day)) {
+    if (!quiet) cyToast("第 " + c.day + " 天已经结算过了，不会重复发钱");
+    return false;
+  }
+  const snapshot = cityClone();
   cySettling = true;
   try {
     const day = c.day;
-    let rev = 0, cost = 0, staffCut = 0;
-    c.shops.forEach(sh => {
+    let rev = 0, cogs = 0, opex = 0, traffic = 0;
+    c.shops.forEach(function (sh) {
       const r = cySettleShop(sh);
-      rev += r.rev;
-      cost += r.cost;
+      rev += r.rev; cogs += r.cogs || 0; opex += r.opex || 0; traffic += r.traffic || 0;
     });
-    const profit = Math.round((rev - cost) * 100) / 100;
-    const before = state.balance;
-    let apply = profit;
-    let owed = 0;
-    if (profit < 0 && before + profit < 0) {
-      apply = -before;
-      owed = Math.round((-profit + before) * 100) / 100;
-      c.debt += owed;
-      cyLog("工资/房租不足，欠款 " + owed);
+    rev = Math.round(rev * 100) / 100;
+    cogs = Math.round(cogs * 100) / 100;
+    opex = Math.round(opex * 100) / 100;
+    const profit = Math.round((rev - cogs - opex) * 100) / 100;
+
+    if (rev > 0) changeMoney(rev, "revenue", "第 " + day + " 天营业额（" + c.shops.length + " 家店）", sid);
+    let unpaid = 0;
+    if (opex > 0) {
+      const pay = Math.round(Math.min(opex, Math.max(0, state.balance)) * 100) / 100;
+      if (pay > 0) changeMoney(-pay, "opex", "第 " + day + " 天经营费用（工资/房租/水电）", sid);
+      unpaid = Math.round((opex - pay) * 100) / 100;
+      if (unpaid > 0) { c.debt = Math.round((c.debt + unpaid) * 100) / 100; cyLog("第 " + day + " 天经营费用不足，欠款挂账 " + unpaid); }
     }
-    state.balance = Math.max(0, before + apply);
-    c.cumRev += rev;
-    c.cumCost += cost;
-    cyPushTx("第" + day + "天 营业额（" + c.shops.length + " 家店）", Math.round(rev * 100) / 100, "rev");
-    cyPushTx("第" + day + "天 经营成本（工资/房租/水电）", -Math.round(cost * 100) / 100, "cost");
-    if (owed) cyPushTx("欠款挂账（资金不足）", 0, "note");
+    c.cumRev = Math.round((c.cumRev + rev) * 100) / 100;
+    c.cumCogs = Math.round((c.cumCogs + cogs) * 100) / 100;
+    c.cumOpex = Math.round((c.cumOpex + opex) * 100) / 100;
+    c.cumCost = Math.round((c.cumCogs + c.cumOpex) * 100) / 100;
+    cyPushTx("第" + day + "天 营业额", rev, "rev");
+    cyPushTx("第" + day + "天 销售成本（已售商品采购成本）", -cogs, "cogs");
+    cyPushTx("第" + day + "天 经营费用（工资/房租/水电）", -opex, "opex");
+    if (unpaid > 0) cyPushTx("欠款挂账（资金不足部分）", 0, "note");
+    settleMark(state.mode, day);
     c.settledDay = day + 1;
     c.day = day + 1;
-    cyLog("结算：营业额 " + Math.round(rev) + " · 成本 " + Math.round(cost) + " · 净利 " + Math.round(profit));
+    cyLog("结算 " + sid + "：营业额 " + Math.round(rev) + " · 销售成本 " + Math.round(cogs) + " · 经营费用 " + Math.round(opex) + " · 净利 " + Math.round(profit));
     if (typeof addHistory === "function") {
-      addHistory("biz", "商业帝国第 " + day + " 天结算", Math.round(apply), "净利 " + Math.round(profit));
+      addHistory("biz", "商业帝国第 " + day + " 天结算", Math.round(profit), "营业额 " + Math.round(rev) + " · 净利 " + Math.round(profit));
     }
     saveState();
     updateAllUI();
@@ -2615,7 +2831,8 @@ function cyAdvanceDay(trigger) {
     if (!quiet) cyToast("第 " + day + " 天结算完成：净利 " + (profit >= 0 ? "+" : "") + Math.round(profit) + (cyAllowedShops() > lvBefore ? "，新店铺已解锁" : ""));
     return true;
   } catch (err) {
-    if (!quiet) cyToast("结算异常：" + (err && err.message ? err.message : "未知错误"));
+    if (snapshot) { state.city = snapshot; }
+    if (!quiet) cyToast("结算异常，已回滚本次结算：" + (err && err.message ? err.message : "未知错误"));
     return false;
   } finally {
     cySettling = false;
@@ -2626,13 +2843,13 @@ function cyAdvanceDay(trigger) {
 function cyMigrateLegacyBiz() {
   const c = cityData();
   if (c.migrated) return c;
-  const b = state.biz;
+  const b = state.__legacyBiz || (state.biz && typeof state.biz === "object" ? state.biz : null);
   if (!b || !Array.isArray(b.units) || !b.units.length) { c.migrated = 1; return c; }
   let refund = 0;
   b.units.forEach(function (u) { refund += Math.round((num(u && u.cost, 0, 0, 1e12)) * 0.7); });
   b.units = [];
   if (refund > 0) {
-    state.balance += refund;
+    changeMoney(refund, "other", "旧版产业折价转入（按 70% 收购）", "legacy");
     cyPushTx("旧版产业折价转入（按 70% 收购）", refund, "rev");
     cyLog("旧版商业帝国资产折价 " + refund + " 已转入统一钱包");
     if (typeof addHistory === "function") addHistory("biz", "旧版产业折价迁入", refund, "70% 折算，旧资产不清空不丢失");
@@ -2643,42 +2860,50 @@ function cyMigrateLegacyBiz() {
   return c;
 }
 
-/* ---------- 操作：开店 / 升级 / 采购 / 员工 ---------- */
+/* ---------- 操作：开店 / 升级 / 采购 / 员工 / 设备 ---------- */
 function cyBuyShop(type) {
-  const c = cityData();
   const T = CY_TYPES[type];
   if (!T) return cyToast("产业不存在");
   if (!state.mode) return cyToast("请先在开局页选择模式");
-  if (c.shops.length >= CY_MAX_SHOPS) return cyToast("最多 " + CY_MAX_SHOPS + " 家店铺");
+  const c = cityData();
+  if (c.shops.length >= CY_MAX_SHOPS) return cyToast("三产业合计最多 " + CY_MAX_SHOPS + " 家，第五家永远开不了");
   const allowed = cyAllowedShops();
-  if (c.shops.length >= allowed) return cyToast("当前等级最多 " + allowed + " 家店，先经营几天提升等级");
+  if (c.shops.length >= allowed) return cyToast("当前阶段最多 " + allowed + " 家店（需 Lv." + (allowed + 1) + " 解锁）");
+  const dup = c.shops.some(function (x) { return x.type === type && x.__pending !== 1; });
   if (state.balance < T.cost) return cyToast("余额不足，开店需要 " + T.cost);
-  state.balance -= T.cost;
+  if (!cyConfirm("buy_" + type, "确认花 " + T.cost + " 开一家" + CY_INFO[type].name + "？")) return;
+  /* 原子扣款：先扣钱，扣失败就不建店 */
+  const m = changeMoney(-T.cost, "buy", "购入店铺 · " + CY_INFO[type].name, "newshop");
+  if (!m.ok) return cyToast("开店失败：" + m.err);
   const sh = cyNewShop(type);
+  sh.invest += T.cost;
   c.shops.push(sh);
   cyPushTx("购入店铺 · " + CY_INFO[type].name, -T.cost, "cost");
-  cyLog("开张：" + CY_INFO[type].name);
+  cyLog("开张：" + CY_INFO[type].name + "（" + type + "）");
   saveState();
   updateAllUI();
   cyPickType = null;
   cyClosePick();
+  cyDetailUid = sh.uid;
   cyTab = "shops";
   cyRender();
-  cyToast(CY_INFO[type].name + " 已开张，扣款 " + T.cost);
+  cyToast(CY_INFO[type].name + " 已开张，扣款 " + T.cost + "，现已 " + c.shops.length + "/" + CY_MAX_SHOPS + " 家");
 }
 
 function cyUpgrade(uid) {
   const sh = cyFindShop(uid);
   if (!sh) return;
   const T = CY_TYPES[sh.type];
-  if (sh.lv >= 4) return cyToast("已经是满级");
+  if (sh.lv >= 4) return cyToast("已经是满级 Lv.4");
   const cost = Math.round(T.cost * 0.5 * sh.lv);
   if (state.balance < cost) return cyToast("余额不足，升级需要 " + cost);
-  state.balance -= cost;
+  if (!cyConfirm("up_" + uid, "确认花 " + cost + " 升级到 Lv." + (sh.lv + 1) + "？")) return;
+  const m = changeMoney(-cost, "upgrade", "升级店铺 · " + CY_INFO[sh.type].name + " Lv." + (sh.lv + 1), uid);
+  if (!m.ok) return cyToast("升级失败：" + m.err);
   sh.lv += 1;
   sh.invest += cost;
   sh.satisfy = cyClamp(sh.satisfy + 4, 25, 100);
-  cyPushTx("升级店铺 · " + CY_INFO[sh.type].name + " Lv." + sh.lv, -cost, "cost");
+  cyPushTx("升级店铺 · Lv." + sh.lv, -cost, "cost");
   saveState(); updateAllUI(); cyRender();
   cyToast("升级到 Lv." + sh.lv);
 }
@@ -2689,117 +2914,126 @@ function cyDeco(uid) {
   if (sh.deco >= 3) return cyToast("装修已经到顶级");
   const cost = 120 * (sh.deco + 1);
   if (state.balance < cost) return cyToast("余额不足，装修需要 " + cost);
-  state.balance -= cost;
+  const m = changeMoney(-cost, "deco", "店铺装修 · " + CY_INFO[sh.type].name, uid);
+  if (!m.ok) return cyToast("装修失败：" + m.err);
   sh.deco += 1;
   sh.invest += cost;
   sh.satisfy = cyClamp(sh.satisfy + 7, 25, 100);
-  cyPushTx("店铺装修 · " + CY_INFO[sh.type].name, -cost, "cost");
+  cyPushTx("店铺装修 · " + (sh.deco) + " 级", -cost, "cost");
   saveState(); updateAllUI(); cyRender();
   cyToast("装修完成，满意度 +7");
 }
 
-function cyHire(uid) {
+function cyHire(uid, role) {
   const sh = cyFindShop(uid);
   if (!sh) return;
+  const wantMgr = role === "mgr";
+  if (wantMgr && sh.staff.some(function (x) { return x.role === "mgr"; })) return cyToast("已经有店长了，一家店只配 1 名店长");
   const max = 1 + sh.lv;
-  if (sh.staff.length >= max) return cyToast("员工位已满（上限 " + max + " 人）");
-  const cost = 30;
-  if (state.balance < cost) return cyToast("余额不足，招聘需要 " + cost);
-  state.balance -= cost;
+  if (sh.staff.length >= max) return cyToast("员工位已满（上限 " + max + " 人，升级可扩）");
+  const fee = wantMgr ? 60 : 30;
+  const wage = wantMgr ? CY_MGR_WAGE : CY_WAGE[sh.type];
+  if (state.balance < fee) return cyToast("余额不足，招聘需要 " + fee);
+  const m = changeMoney(-fee, "hire", "招聘 " + (wantMgr ? "店长" : "店员") + " · " + CY_INFO[sh.type].name, uid);
+  if (!m.ok) return cyToast("招聘失败：" + m.err);
   const n = CY_STAFF_NAMES[Math.floor(Math.random() * CY_STAFF_NAMES.length)];
-  sh.staff.push({ n: n, w: CY_WAGE[sh.type] });
-  cyPushTx("招聘员工 · " + n, -cost, "cost");
-  saveState(); updateAllUI(); cyRender();
-  cyToast("招到 " + n + "，日薪 " + CY_WAGE[sh.type]);
+  sh.staff.push({ n: n, role: wantMgr ? "mgr" : "clerk", w: wage, eff: wantMgr ? CY_ROLE_EFF.mgr : CY_ROLE_EFF.clerk });
+  cyPushTx("招聘" + (wantMgr ? "店长" : "店员") + " · " + n, -fee, "cost");
+  saveState(); updateAllUI(); cyRenderDetail();
+  cyToast("招到" + (wantMgr ? "店长 " : "店员 ") + n + "，日薪 " + wage);
 }
 
 function cyFire(uid, idx) {
   const sh = cyFindShop(uid);
   if (!sh) return;
   if (idx < 0 || idx >= sh.staff.length) return;
-  if (sh.staff.length <= 1) return cyToast("至少保留 1 名员工");
+  if (sh.staff.length <= 1) return cyToast("至少保留 1 名员工，否则产能会崩");
   const who = sh.staff[idx];
+  if (!cyConfirm("fire_" + uid + "_" + idx, "确认解雇 " + who.n + "（日薪 " + who.w + "）？")) return;
   sh.staff.splice(idx, 1);
   cyPushTx("解雇员工 · " + who.n, 0, "note");
-  saveState(); updateAllUI(); cyRender();
+  saveState(); updateAllUI(); cyRenderDetail();
   cyToast("已解雇 " + who.n);
+}
+
+/* 采购统一走这里：现金 -成本，库存 +数量（记「库存资产」，不当期计入经营成本） */
+function cyProcure(sh, items, desc) {
+  const cost = Math.round(items.reduce(function (a, x) { return a + x.cost; }, 0) * 10) / 10;
+  if (cost <= 0) return cyToast("没有需要采购的东西");
+  if (state.balance < cost) return cyToast("余额不足，需要 " + cost);
+  const m = changeMoney(-cost, "purchase", desc + " · " + CY_INFO[sh.type].name, sh.uid);
+  if (!m.ok) return cyToast("采购失败：" + m.err);
+  items.forEach(function (x) {
+    if (x.kind === "inv") sh.inv[x.id] = Math.round(((sh.inv[x.id] || 0) + x.q) * 100) / 100;
+    else sh.stock[x.id] = Math.round(((sh.stock[x.id] || 0) + x.q) * 100) / 100;
+  });
+  cyPushTx(desc, -cost, "stock");
+  saveState(); updateAllUI(); cyRenderDetail();
+  cyToast("采购完成，花费 " + cost + "（计入库存资产）");
+  return true;
 }
 
 function cyBuyMats(uid, matId, qty) {
   const sh = cyFindShop(uid);
   if (!sh || sh.type !== "tea") return;
-  const T = CY_TYPES.tea;
-  const m = T.mats.filter(x => x.id === matId)[0];
+  const m = CY_TYPES.tea.mats.filter(function (x) { return x.id === matId; })[0];
   if (!m) return;
   const q = qty || 10;
-  const cost = Math.round(m.c * q * 10) / 10;
-  if (state.balance < cost) return cyToast("余额不足，需要 " + cost);
-  state.balance -= cost;
-  sh.inv[m.id] = (sh.inv[m.id] || 0) + q;
-  cyPushTx("采购原料 · " + m.n + " ×" + q, -cost, "cost");
-  saveState(); updateAllUI(); cyRenderShopDetail();
+  cyProcure(sh, [{ kind: "inv", id: m.id, q: q, cost: m.c * q }], "采购原料 · " + m.n + " ×" + q);
 }
-
 function cyRestockNeed(sh, cups) {
-  const add = { leaf: cups, milk: Math.round(cups * 0.62), pearl: cups, cup: cups };
-  let cost = 0, list = [];
-  CY_TYPES.tea.mats.forEach(function (m) {
-    const q = add[m.id] || 0;
-    if (q > 0) { list.push({ id: m.id, q: q }); cost += q * m.c; }
+  /* 按全部商品的配方均值估算，补齐到「可做 cups 杯」 */
+  const T = CY_TYPES.tea;
+  const per = {};
+  T.mats.forEach(function (m) { per[m.id] = 0; });
+  T.goods.forEach(function (g) {
+    Object.keys(g.need).forEach(function (k) { per[k] = (per[k] || 0) + g.w * g.need[k]; });
+  });
+  let cost = 0;
+  const list = [];
+  T.mats.forEach(function (m) {
+    const need = Math.ceil((per[m.id] || 0) * cups);
+    const lack = Math.max(0, need - Math.floor(sh.inv[m.id] || 0));
+    if (lack > 0) { list.push({ id: m.id, q: lack, cost: lack * m.c }); cost += lack * m.c; }
   });
   return { cost: Math.round(cost * 10) / 10, list: list };
 }
 function cyRestockTea(uid, cups) {
   const sh = cyFindShop(uid);
   if (!sh || sh.type !== "tea") return;
-  const r = cyRestockNeed(sh, cups);
-  if (!r.list.length) return cyToast("没有可补的原料");
-  if (state.balance < r.cost) return cyToast("余额不足，需要 " + r.cost);
-  state.balance -= r.cost;
-  r.list.forEach(function (x) { sh.inv[x.id] = (sh.inv[x.id] || 0) + x.q; });
-  cyPushTx("一键补货 · 可做 " + cups + " 杯", -r.cost, "cost");
-  saveState(); updateAllUI(); cyRenderDetail();
-  cyToast("补货完成，花费 " + r.cost);
+  const r = cyRestockNeed(sh, cups || 40);
+  if (!r.list.length) return cyToast("原料已经够做 " + (cups || 40) + " 杯了");
+  cyProcure(sh, r.list.map(function (x) { return { kind: "inv", id: x.id, q: x.q, cost: x.cost }; }), "一键补货 · 够做 " + (cups || 40) + " 杯");
 }
-function cyRestockStore(uid) {
+function cyRestockStore(uid, target) {
   const sh = cyFindShop(uid);
   if (!sh || sh.type !== "store") return;
   const T = CY_TYPES.store;
-  let cost = 0, list = [];
+  const t = target || 40;
+  const list = [];
+  let cost = 0;
   T.goods.forEach(function (g) {
-    const lack = Math.max(0, 40 - (sh.stock[g.id] || 0));
-    if (lack > 0) { list.push({ id: g.id, q: lack }); cost += lack * g.c; }
+    const lack = Math.max(0, t - Math.floor(sh.stock[g.id] || 0));
+    if (lack > 0) { list.push({ kind: "stock", id: g.id, q: lack, cost: lack * g.c }); cost += lack * g.c; }
   });
-  cost = Math.round(cost * 10) / 10;
-  if (!list.length) return cyToast("各品类库存都够 40 件了");
-  if (state.balance < cost) return cyToast("余额不足，需要 " + cost);
-  state.balance -= cost;
-  list.forEach(function (x) { sh.stock[x.id] = (sh.stock[x.id] || 0) + x.q; });
-  cyPushTx("一键进货 · 补齐各品类 40 件", -cost, "cost");
-  saveState(); updateAllUI(); cyRenderDetail();
-  cyToast("进货完成，花费 " + cost);
+  if (!list.length) return cyToast("各品类都够 " + t + " 件了");
+  cyProcure(sh, list, "一键进货 · 补齐各品类 " + t + " 件");
 }
 function cyBuyStock(uid, skuId) {
   const sh = cyFindShop(uid);
   if (!sh || sh.type !== "store") return;
-  const T = CY_TYPES.store;
-  const g = T.goods.filter(x => x.id === skuId)[0];
+  const g = CY_TYPES.store.goods.filter(function (x) { return x.id === skuId; })[0];
   if (!g) return;
   const q = 20;
-  const cost = Math.round(g.c * q * 10) / 10;
-  if (state.balance < cost) return cyToast("余额不足，需要 " + cost);
-  state.balance -= cost;
-  sh.stock[g.id] = (sh.stock[g.id] || 0) + q;
-  cyPushTx("进货 · " + g.n + " ×" + q, -cost, "cost");
-  saveState(); updateAllUI(); cyRenderShopDetail();
+  cyProcure(sh, [{ kind: "stock", id: g.id, q: q, cost: g.c * q }], "进货 · " + g.n + " ×" + q);
 }
 
 function cyPrice(uid, pid, dir) {
   const sh = cyFindShop(uid);
   if (!sh) return;
   const T = CY_TYPES[sh.type];
-  const list = sh.type === "tea" ? T.goods : (sh.type === "store" ? T.goods : [{ id: "net", ref: 5 }]);
-  const g = list.filter(x => x.id === pid)[0];
+  const list = sh.type === "tea" ? T.goods : (sh.type === "store" ? T.goods : [{ id: "net", ref: T.initPrice.net }]);
+  const g = list.filter(function (x) { return x.id === pid; })[0];
   if (!g) return;
   const cur = num(sh.prices[pid], g.ref, 0.5, 99);
   const step = sh.type === "net" ? 0.5 : 0.5;
@@ -2808,47 +3042,70 @@ function cyPrice(uid, pid, dir) {
   const hi = sh.type === "net" ? 60 : 99;
   sh.prices[pid] = cyClamp(next, lo, hi);
   saveState();
-  cyRenderShopDetail();
+  cyRenderDetail();
 }
 
-function cyFixMachine(uid) {
+/* ---------- 网咖设备 ---------- */
+function cyFixMachine(uid, idx) {
   const sh = cyFindShop(uid);
   if (!sh || sh.type !== "net") return;
-  if (sh.broken <= 0) return cyToast("设备都正常");
-  const cost = CY_TYPES.net.fixCost;
+  let targets = [];
+  if (idx === "" || idx === null || idx === undefined || isNaN(Number(idx))) {
+    targets = sh.devices.map(function (d, i) { return d.dur < 100 ? i : -1; }).filter(function (i) { return i >= 0; });
+  } else {
+    const i = Number(idx);
+    if (sh.devices[i] && sh.devices[i].dur < 100) targets = [i];
+  }
+  if (!targets.length) return cyToast("设备都处于满耐久");
+  const cost = CY_TYPES.net.fixCost * targets.length;
   if (state.balance < cost) return cyToast("余额不足，维修需要 " + cost);
-  state.balance -= cost;
-  sh.broken -= 1;
-  sh.satisfy = cyClamp(sh.satisfy + 2, 25, 100);
-  cyPushTx("设备维修 · 1 台", -cost, "cost");
-  saveState(); updateAllUI(); cyRenderShopDetail();
-  cyToast("修好 1 台电脑");
+  const m = changeMoney(-cost, "repair", "设备维修 · " + targets.length + " 台", sh.uid);
+  if (!m.ok) return cyToast("维修失败：" + m.err);
+  targets.forEach(function (i) { sh.devices[i].dur = 100; });
+  sh.satisfy = cyClamp(sh.satisfy + 1.5 * targets.length, 25, 100);
+  cyPushTx("设备维修 · " + targets.length + " 台", -cost, "cost");
+  saveState(); updateAllUI(); cyRenderDetail();
+  cyToast("修好 " + targets.length + " 台，耐久恢复 100");
 }
-
 function cyAddMachine(uid) {
   const sh = cyFindShop(uid);
   if (!sh || sh.type !== "net") return;
-  const max = CY_TYPES.net.initMachines + sh.lv * 4;
-  if (sh.machines >= max) return cyToast("机位已到上限 " + max + "，先升级店铺");
-  const cost = 90;
+  const max = 6 + sh.lv * 4;
+  if (sh.devices.length >= max) return cyToast("机位已到上限 " + max + "，先升级店铺");
+  const cost = CY_TYPES.net.addCost;
   if (state.balance < cost) return cyToast("余额不足，加机位需要 " + cost);
-  state.balance -= cost;
-  sh.machines += 1;
+  const m = changeMoney(-cost, "upgrade", "新增网咖机位", sh.uid);
+  if (!m.ok) return cyToast("加机位失败：" + m.err);
+  sh.devices.push({ lv: 1, dur: 100 });
   sh.invest += cost;
   cyPushTx("新增机位 ×1", -cost, "cost");
-  saveState(); updateAllUI(); cyRenderShopDetail();
-  cyToast("机位 +1");
+  saveState(); updateAllUI(); cyRenderDetail();
+  cyToast("机位 +1，现 " + sh.devices.length + " 台");
 }
-
+function cyUpDevice(uid, idx) {
+  const sh = cyFindShop(uid);
+  if (!sh || sh.type !== "net") return;
+  const d = sh.devices[Number(idx)];
+  if (!d) return;
+  if (d.lv >= 3) return cyToast("这台已是 Lv.3 顶配");
+  const cost = CY_TYPES.net.upCost;
+  if (state.balance < cost) return cyToast("余额不足，升级设备需要 " + cost);
+  const m = changeMoney(-cost, "upgrade", "网咖设备升级 Lv." + (d.lv + 1), sh.uid);
+  if (!m.ok) return cyToast("升级失败：" + m.err);
+  d.lv += 1;
+  sh.invest += cost;
+  cyPushTx("设备升级 Lv." + d.lv, -cost, "cost");
+  saveState(); updateAllUI(); cyRenderDetail();
+  cyToast("设备升级到 Lv." + d.lv + "（收费系数 +10%）");
+}
 function cyToggleOpen(uid) {
   const sh = cyFindShop(uid);
   if (!sh) return;
   sh.open = !sh.open;
   saveState();
-  cyRenderShopDetail();
-  cyToast(sh.open ? "开始营业" : "暂停营业（工资照付）");
+  cyRenderDetail();
+  cyToast(sh.open ? "开始营业" : "暂停营业（员工工资与半额房租照付）");
 }
-
 
 /* ---------- 🖼 界面 ---------- */
 function cyToast(msg) {
@@ -2962,9 +3219,11 @@ function cyRenderCityView() {
     html += '<div class="cy-panel"><div class="cy-h">已达最终阶段</div><div class="cy-sub">三家产业可自由组合，最多 4 家店铺。当前 ' + c.shops.length + ' 家。</div></div>';
   }
   if (c.shops.length < allowed) {
-    html += '<button class="cy-btn grn wide" data-a="openpick" style="margin-bottom:10px;">＋ 开新店（' + c.shops.length + ' / ' + allowed + '）</button>';
+    html += '<button class="cy-btn grn wide" data-a="openpick" style="margin-bottom:10px;">＋ 开新店（' + c.shops.length + ' / ' + allowed + '，三产业合计上限 ' + CY_MAX_SHOPS + '）</button>';
   } else if (c.shops.length < CY_MAX_SHOPS) {
-    html += '<div class="cy-tip">当前等级店铺已满（' + allowed + ' 家）。提升等级可解锁第 ' + (allowed + 1) + ' 家。</div>';
+    html += '<button class="cy-btn off wide" data-a="openpick" style="margin-bottom:10px;">🔒 店铺已满 ' + c.shops.length + ' / ' + allowed + '（提升阶段解锁第 ' + (allowed + 1) + ' 家）</button>';
+  } else {
+    html += '<button class="cy-btn off wide" data-a="openpick" style="margin-bottom:10px;">🔒 已达 4 家上限（三产业合计封顶，第五家无法购买）</button>';
   }
   const adv = state.mode === "survival";
   html += '<button class="cy-btn ' + (adv ? "off" : "pri") + ' wide" data-a="adv" style="margin-bottom:10px;">' + (adv ? "生存模式 · 每天自动结算" : "⏭ 经营一天（结算全部店铺）") + '</button>';
@@ -2992,8 +3251,10 @@ function cyRenderShops() {
       (cyShopAlert(sh) ? '<div class="cy-meta" style="color:#fbbf24;">⚠ ' + cyShopAlert(sh) + '</div>' : '') + '</div>' +
       '<span class="cy-pill ' + pill + '">' + (sh.todayProfit >= 0 ? "+" : "") + Math.round(sh.todayProfit) + '</span></div>';
   });
-  if (c.shops.length && c.shops.length < allowed) {
-    html += '<button class="cy-btn grn wide" data-a="openpick" style="margin-top:4px;">＋ 再开一家（' + c.shops.length + ' / ' + allowed + '）</button>';
+  if (c.shops.length) {
+    if (c.shops.length < allowed) html += '<button class="cy-btn grn wide" data-a="openpick" style="margin-top:4px;">＋ 再开一家（' + c.shops.length + ' / ' + allowed + '，上限 ' + CY_MAX_SHOPS + '）</button>';
+    else if (c.shops.length < CY_MAX_SHOPS) html += '<button class="cy-btn off wide" data-a="openpick" style="margin-top:4px;">🔒 已满 ' + c.shops.length + ' / ' + allowed + '，先提升阶段</button>';
+    else html += '<button class="cy-btn off wide" data-a="openpick" style="margin-top:4px;">🔒 已达 4 家上限</button>';
   }
   html += '<div class="cy-tip" style="margin-top:10px;">点店铺卡片进入内部管理：定价、采购、员工、升级、装修、设备维护。</div>';
   document.getElementById("cityBody").innerHTML = html;
@@ -3001,34 +3262,48 @@ function cyRenderShops() {
 function cyRenderFin() {
   const c = cityData();
   const t = cyToday();
-  const debtTotal = c.debt + (state.debt || 0);
-  let html = '<div class="cy-panel"><div class="cy-h">资金总览<span style="font-size:10px;font-weight:700;color:#7d93a1;">统一钱包 · 第 ' + c.day + ' 天</span></div>' +
-    '<div class="cy-grid2">' + cyCell("可用余额", cyFmt(state.balance)) + cyCell("店铺总资产", cyFmt(cyAsset())) +
-    cyCell("店铺总负债", cyFmt(debtTotal)) + cyCell("今日净利润", Math.round(t.profit)) + '</div>' +
-    '<div class="cy-sub" style="margin-top:8px;">营业额 = 卖出去的钱；净利润 = 营业额 − 经营成本；余额 = 手上能花的现金；企业资产 = 店铺 + 设备 + 库存，不重复计入余额。</div></div>';
+  const shopDebt = cyShopDebt();
+  const bankDebt = num(state.debt, 0, 0, 1e15);
+  const asset = cyAsset();
+  const netAsset = Math.round(asset - shopDebt);
+  const line = '<div class="cy-sub" style="margin-top:8px;color:#7d93a1;">口径：营业收入 − 销售成本（已售商品的采购成本）− 经营费用（工资 / 房租 / 水电 / 维修）= 经营净利润。未售库存记为库存资产，采购当期不重复计入成本。</div>';
 
-  html += '<div class="cy-panel"><div class="cy-h">今日经营（第 ' + Math.max(1, c.day - 1) + ' 天结算）</div>' +
-    '<div class="cy-grid3">' + cyCell("营业额", Math.round(t.rev)) + cyCell("经营成本", Math.round(t.cost)) + cyCell("净利润", Math.round(t.profit)) + '</div>' +
-    '<div class="cy-grid2" style="margin-top:8px;">' + cyCell("累计经营收入", cyFmt(c.cumRev)) + cyCell("累计经营支出", cyFmt(c.cumCost)) + '</div>' +
-    '<div class="cy-sub" style="margin-top:8px;">累计净利 ' + cyFmt(c.cumRev - c.cumCost) + ' · 银行借款 ' + cyFmt(state.debt || 0) + ' · 欠款挂账 ' + cyFmt(c.debt) + '</div></div>';
+  let html = '<div class="cy-panel"><div class="cy-h"><span>资金总览</span><span style="font-size:10px;font-weight:700;color:#7d93a1;">统一钱包 · 第 ' + c.day + ' 天</span></div>' +
+    '<div class="cy-grid2">' + cyCell("可用现金（余额）", cyFmt(state.balance)) + cyCell("店铺净资产（资产−负债）", cyFmt(netAsset)) +
+    cyCell("店铺总资产", cyFmt(asset)) + cyCell("店铺负债", cyFmt(shopDebt + bankDebt)) + '</div>' +
+    '<div class="cy-sub" style="margin-top:8px;">现金 = 手上能花的钱（博彩与经营共用）；净资产 = 现金 − 银行负债 + 店铺净资产；店铺资产 = 设备 + 库存 + 装修投入，不重复计入现金。</div></div>';
+
+  html += '<div class="cy-panel"><div class="cy-h">今日经营（第 ' + Math.max(1, c.day - 1) + ' 天已结算）</div>' +
+    '<div class="cy-grid3">' + cyCell("营业收入", Math.round(t.rev)) + cyCell("销售成本", Math.round(t.cogs)) + cyCell("经营费用", Math.round(t.opex)) + '</div>' +
+    '<div class="cy-grid2" style="margin-top:8px;">' + cyCell("今日净利润", Math.round(t.profit)) + cyCell("今日客流", c.shops.length ? c.shops.reduce(function (a, sh) { return a + (sh.todayTraffic || 0); }, 0) : 0) + '</div>' + line + '</div>';
+
+  html += '<div class="cy-panel"><div class="cy-h">累计经营</div>' +
+    '<div class="cy-grid3">' + cyCell("累计收入", cyFmt(c.cumRev)) + cyCell("累计销售成本", cyFmt(c.cumCogs)) + cyCell("累计经营费用", cyFmt(c.cumOpex)) + '</div>' +
+    '<div class="cy-grid2" style="margin-top:8px;">' + cyCell("累计净利润", cyFmt(c.cumRev - c.cumCogs - c.cumOpex)) + cyCell("累计净利率", (c.cumRev > 0 ? Math.round(((c.cumRev - c.cumCogs - c.cumOpex) / c.cumRev) * 100) : 0) + "%") + '</div>' +
+    '<div class="cy-sub" style="margin-top:8px;">银行借款 ' + cyFmt(bankDebt) + ' · 经营欠款挂账 ' + cyFmt(c.debt) + ' · 资产投入 ' + cyFmt(c.shops.reduce(function (a, sh) { return a + sh.invest; }, 0)) + '</div></div>';
 
   if (c.shops.length) {
     html += '<div class="cy-panel"><div class="cy-h">分店财务</div>';
     c.shops.forEach(function (sh) {
-      html += '<div class="cy-row" style="padding:7px 0;border-bottom:1px dashed #162331;">' +
-        '<span class="cy-sp" style="font-size:11.5px;color:#cbd5e1;">' + CY_INFO[sh.type].icon + ' ' + CY_INFO[sh.type].name + ' Lv.' + sh.lv + '</span>' +
-        '<span style="font-size:10.5px;color:#7d93a1;">收 ' + Math.round(sh.cumRev) + ' / 支 ' + Math.round(sh.cumCost) + '</span>' +
-        '<span class="cy-pill ' + (sh.cumRev - sh.cumCost >= 0 ? "pos" : "neg") + '" style="margin-left:8px;">' + Math.round(sh.cumRev - sh.cumCost) + '</span></div>';
+      const net = sh.cumRev - sh.cumCogs - sh.cumOpex;
+      html += '<div style="padding:8px 0;border-bottom:1px dashed #162331;">' +
+        '<div class="cy-row"><span class="cy-sp" style="font-size:11.5px;color:#cbd5e1;">' + CY_INFO[sh.type].icon + ' ' + CY_INFO[sh.type].name + ' Lv.' + sh.lv + '</span>' +
+        '<span class="cy-pill ' + (net >= 0 ? "pos" : "neg") + '">' + (net >= 0 ? "+" : "") + Math.round(net) + '</span></div>' +
+        '<div class="cy-meta" style="font-size:10px;">收入 ' + Math.round(sh.cumRev) + ' · 销售成本 ' + Math.round(sh.cumCogs) + ' · 经营费用 ' + Math.round(sh.cumOpex) + ' · 资产 ' + cyShopAsset(sh) + '</div></div>';
     });
     html += '</div>';
   }
-  html += '<div class="cy-panel"><div class="cy-h">交易流水</div>';
-  if (!c.tx.length) html += '<div class="cy-sub">还没有记录，先经营一天。</div>';
+
+  const list = (state.transactions || []).slice(0, 24);
+  html += '<div class="cy-panel"><div class="cy-h"><span>交易流水</span><span style="font-size:10px;font-weight:700;color:#7d93a1;">' + (state.transactions || []).length + ' 笔</span></div>';
+  if (!list.length) html += '<div class="cy-sub">还没有交易记录。先去博彩或开一天店。</div>';
   else {
-    c.tx.slice(0, 22).forEach(function (x) {
-      const amt = Math.round(x.a);
+    list.forEach(function (x) {
+      const amt = x.amt;
       const col = amt > 0 ? "#6ee7b7" : (amt < 0 ? "#fda4af" : "#94a3b8");
-      html += '<div class="cy-tx"><div class="cy-tx-l"><div class="cy-tx-t">' + x.t + '</div><div class="cy-tx-d">第 ' + x.d + ' 天</div></div>' +
+      const tag = TX_TYPES[x.type] || "其他";
+      html += '<div class="cy-tx"><div class="cy-tx-l"><div class="cy-tx-t">' + tag + ' · ' + (x.desc || "—") + '</div>' +
+        '<div class="cy-tx-d">第 ' + (x.d || 1) + ' 天 · ' + (x.mode === "survival" ? "生存" : "自由") + ' · ' + x.id.slice(-6) + '</div></div>' +
         '<div class="cy-tx-a" style="color:' + col + ';">' + (amt > 0 ? "+" : "") + cyMoney(amt) + '</div></div>';
     });
   }
@@ -3082,6 +3357,7 @@ function cyRenderDetail() {
   const sh = cyFindShop(cyDetailUid);
   if (!sh) { cyDetailUid = null; cyRender(); return; }
   const T = CY_TYPES[sh.type];
+  const net = sh.cumRev - sh.cumCogs - sh.cumOpex;
   let html = '<div class="cy-row" style="margin-bottom:10px;"><button class="cy-btn" data-a="back" style="height:32px;font-size:11.5px;">← 返回</button>' +
     '<div class="cy-sp" style="text-align:right;"><span class="cy-pill ' + (sh.open ? "pos" : "warn") + '">' + (sh.open ? "营业中" : "已歇业") + '</span></div></div>';
   html += '<div class="cy-panel"><div class="cy-row" style="gap:10px;">' +
@@ -3090,46 +3366,63 @@ function cyRenderDetail() {
     '<div class="cy-meta">满意度 ' + Math.round(sh.satisfy) + '/100 · 员工 ' + sh.staff.length + ' 人 · 日薪 ' + cyStaffWage(sh) + '</div>' +
     '<div class="cy-bar"><span style="width:' + Math.round(sh.satisfy) + '%"></span></div></div></div>' +
     cyInterior(sh) +
-    '<div class="cy-grid3" style="margin-top:10px;">' + cyCell("营业额", Math.round(sh.todayRev)) + cyCell("成本", Math.round(sh.todayCost)) + cyCell("净利", Math.round(sh.todayProfit)) + '</div>' +
-    '<div class="cy-sub" style="margin-top:8px;">累计净利 ' + Math.round(sh.cumRev - sh.cumCost) + ' · 店铺资产 ' + cyShopAsset(sh) + ' · 营业 ' + sh.ops + ' 天 · 房租 ' + T.rent + '/天</div></div>';
+    '<div class="cy-grid3" style="margin-top:10px;">' + cyCell("营业收入", Math.round(sh.todayRev)) + cyCell("销售成本", Math.round(sh.todayCogs)) + cyCell("经营费用", Math.round(sh.todayOpex)) + '</div>' +
+    '<div class="cy-grid3" style="margin-top:8px;">' + cyCell("今日净利", Math.round(sh.todayProfit)) + cyCell("今日客流", sh.todayTraffic || 0) + cyCell("累计净利", Math.round(net)) + '</div>' +
+    '<div class="cy-sub" style="margin-top:8px;">店铺资产 ' + cyShopAsset(sh) + ' · 营业 ' + sh.ops + ' 天 · 房租 ' + T.rent + '/天 · 升级投入 ' + Math.round(sh.invest) + '</div></div>';
 
   if (sh.type === "tea") {
     html += '<div class="cy-panel"><div class="cy-h">商品与定价</div>';
     T.goods.forEach(function (g) {
       let can = 9999;
       Object.keys(g.need).forEach(function (k) { if (g.need[k]) can = Math.min(can, Math.floor((sh.inv[k] || 0) / g.need[k])); });
-      const unitCost = Object.keys(g.need).reduce(function (acc, k) {
-        const m = T.mats.filter(function (x) { return x.id === k; })[0];
-        return acc + (m ? m.c * g.need[k] : 0);
-      }, 0);
-      html += '<div class="cy-sku"><div class="cy-sku-top"><span class="cy-sku-nm">' + g.n + '</span>' + cyPriceCtl(sh, g.id, num(sh.prices[g.id], g.ref, 3, 99), g.ref) + '</div>' +
-        '<div class="cy-sku-line">参考价 ' + g.ref + ' · 原料成本 ' + (Math.round(unitCost * 10) / 10) + ' · 可做 <b style="color:' + (can > 0 ? "#6ee7b7" : "#fda4af") + ';">' + (can > 9000 ? "—" : can) + '</b> 杯</div></div>';
+      const uc = cyUnitCost("tea", g.id);
+      const p = num(sh.prices[g.id], g.ref, 3, 99);
+      const margin = p > 0 ? Math.round(((p - uc) / p) * 100) : 0;
+      html += '<div class="cy-sku"><div class="cy-sku-top"><span class="cy-sku-nm">' + g.n + '</span>' + cyPriceCtl(sh, g.id, p, g.ref) + '</div>' +
+        '<div class="cy-sku-line">成本 ' + (Math.round(uc * 10) / 10) + ' · 毛利 ' + margin + '% · 可做 <b style="color:' + (can > 0 ? "#6ee7b7" : "#fda4af") + ';">' + (can > 9000 ? "—" : can) + '</b> 杯</div></div>';
     });
     const need40 = cyRestockNeed(sh, 40);
     html += '</div><div class="cy-panel"><div class="cy-h">原料库存</div>' +
-      '<button class="cy-btn grn wide" style="height:34px;margin-bottom:8px;" data-a="restock" data-u="' + sh.uid + '">一键补货 +40 杯量 · ' + need40.cost + '</button>';
+      (need40.list.length
+        ? '<button class="cy-btn grn wide" style="height:34px;margin-bottom:8px;" data-a="restock" data-u="' + sh.uid + '">一键补货到「可做 40 杯」· ' + need40.cost + '</button>'
+        : '<div class="cy-sub" style="margin-bottom:8px;color:#6ee7b7;">原料已足够做 40 杯以上</div>');
     T.mats.forEach(function (m) {
       html += '<div class="cy-row" style="padding:6px 0;border-bottom:1px dashed #162331;">' +
-        '<span class="cy-sp" style="font-size:11.5px;color:#cbd5e1;">' + m.n + '<span style="color:#7d93a1;"> · ' + (sh.inv[m.id] || 0) + m.u + '</span></span>' +
-        '<button class="cy-btn grn" style="height:28px;font-size:10.5px;padding:0 9px;" data-a="mat" data-u="' + sh.uid + '" data-p="' + m.id + '">补货 10 · ' + (m.c * 10) + '</button></div>';
+        '<span class="cy-sp" style="font-size:11.5px;color:#cbd5e1;">' + m.n + '<span style="color:#7d93a1;"> · ' + Math.floor(sh.inv[m.id] || 0) + m.u + '</span></span>' +
+        '<button class="cy-btn grn" style="height:28px;font-size:10.5px;padding:0 9px;" data-a="mat" data-u="' + sh.uid + '" data-p="' + m.id + '">补 10 · ' + (Math.round(m.c * 100) / 10) + '</button></div>';
     });
     html += '</div>';
   } else if (sh.type === "net") {
+    const usable = sh.devices.filter(function (d) { return d.dur > 0; }).length;
     html += '<div class="cy-panel"><div class="cy-h">机器与收费</div>' +
-      '<div class="cy-grid3">' + cyCell("机位", sh.machines) + cyCell("故障", sh.broken) + cyCell("可用", sh.machines - sh.broken) + '</div>' +
-      '<div class="cy-row" style="margin-top:10px;"><span class="cy-sp" style="font-size:11.5px;color:#cbd5e1;">每小时收费</span>' + cyPriceCtl(sh, "net", num(sh.prices.net, 5, 1, 60), 5) + '</div>' +
+      '<div class="cy-grid3">' + cyCell("机位", sh.devices.length) + cyCell("可用", usable) + cyCell("故障", sh.devices.length - usable) + '</div>' +
+      '<div class="cy-row" style="margin-top:10px;"><span class="cy-sp" style="font-size:11.5px;color:#cbd5e1;">每小时收费（元）</span>' + cyPriceCtl(sh, "net", num(sh.prices.net, T.initPrice.net, 1, 60), T.initPrice.net) + '</div>' +
+      '<div class="cy-sub" style="margin-top:6px;">营业 ' + T.hours + ' 小时/天 · 电费 ' + T.elec + '/机时 · 设备等级越高，单价系数越高、耐久掉得越慢。</div>' +
       '<div class="cy-row" style="margin-top:9px;gap:8px;">' +
-      '<button class="cy-btn cy-sp" data-a="fix" data-u="' + sh.uid + '">🔧 修 1 台 · ' + T.fixCost + '</button>' +
-      '<button class="cy-btn cy-sp" data-a="mach" data-u="' + sh.uid + '">＋机位 · 90</button></div>' +
-      '<div class="cy-sub" style="margin-top:8px;">营业 ' + T.hours + ' 小时/天，电费 ' + T.elec + '/机时。故障机不产生收入，还拉低上座率。</div></div>';
+      '<button class="cy-btn cy-sp" data-a="fixall" data-u="' + sh.uid + '">🔧 全部维修 · ' + (T.fixCost * sh.devices.filter(function (d) { return d.dur < 100; }).length) + '</button>' +
+      '<button class="cy-btn cy-sp" data-a="mach" data-u="' + sh.uid + '">＋机位 · ' + T.addCost + '</button></div></div>';
+
+    html += '<div class="cy-panel"><div class="cy-h"><span>设备列表</span><span style="font-size:10px;font-weight:700;color:#7d93a1;">机位上限 ' + (6 + sh.lv * 4) + '</span></div>';
+    sh.devices.forEach(function (d, i) {
+      const dc = d.dur > 60 ? "#6ee7b7" : (d.dur > 0 ? "#fbbf24" : "#fda4af");
+      const st = d.dur > 0 ? "耐久 " + Math.round(d.dur) + "%" : "故障停机";
+      html += '<div style="padding:6px 0;border-bottom:1px dashed #162331;">' +
+        '<div class="cy-row"><span class="cy-sp" style="font-size:11px;color:#cbd5e1;">#' + (i + 1) + ' Lv.' + d.lv + ' <span style="color:' + dc + ';">· ' + st + '</span></span>' +
+        '<span style="display:flex;gap:5px;">' +
+        (d.dur < 100 ? '<button class="cy-btn grn" style="height:24px;font-size:10px;padding:0 7px;" data-a="fix" data-u="' + sh.uid + '" data-i="' + i + '">修 · ' + T.fixCost + '</button>' : '') +
+        (d.lv < 3 ? '<button class="cy-btn" style="height:24px;font-size:10px;padding:0 7px;" data-a="updev" data-u="' + sh.uid + '" data-i="' + i + '">升至 Lv.' + (d.lv + 1) + ' · ' + T.upCost + '</button>' : '<span style="font-size:9.5px;color:#3f5364;">顶配</span>') +
+        '</span></div></div>';
+    });
+    html += '</div>';
   } else {
     html += '<div class="cy-panel"><div class="cy-h">商品库存</div>' +
       '<button class="cy-btn grn wide" style="height:34px;margin-bottom:10px;" data-a="restockAll" data-u="' + sh.uid + '">一键进货（各品类补到 40 件）</button>';
     T.goods.forEach(function (g) {
-      const st = sh.stock[g.id] || 0;
+      const st = Math.floor(sh.stock[g.id] || 0);
       const p = num(sh.prices[g.id], g.ref, 0.5, 99);
+      const prob = Math.round(cyClamp(1.4 - (p / g.ref) * 0.5, 0.25, 1.6) * 100);
       html += '<div class="cy-sku"><div class="cy-sku-top"><span class="cy-sku-nm">' + g.n + (st <= 0 ? ' <span style="color:#fda4af;font-size:10px;">缺货</span>' : '') + '</span>' + cyPriceCtl(sh, g.id, p, g.ref) + '</div>' +
-        '<div class="cy-sku-line">库存 ' + st + ' 件 · 进货 ' + g.c + '/件 · 售价 ' + p + '</div>' +
+        '<div class="cy-sku-line">库存 ' + st + ' · 进货 ' + g.c + ' · 售价 ' + p + ' · 购买意愿 ' + prob + '% · 日损耗 ' + Math.round((g.loss || 0) * 1000) / 10 + '%</div>' +
         '<div class="cy-row" style="justify-content:flex-end;margin-top:6px;"><button class="cy-btn grn" style="height:28px;font-size:10.5px;" data-a="stock" data-u="' + sh.uid + '" data-p="' + g.id + '">进货 20 件 · ' + Math.round(g.c * 20) + '</button></div></div>';
     });
     html += '</div>';
@@ -3138,10 +3431,13 @@ function cyRenderDetail() {
   html += '<div class="cy-panel"><div class="cy-h"><span>员工</span><span style="font-size:10px;font-weight:700;color:#7d93a1;">' + sh.staff.length + ' / ' + (1 + sh.lv) + '</span></div>';
   if (!sh.staff.length) html += '<div class="cy-sub" style="color:#fda4af;">没有员工，产能会大幅下降。</div>';
   sh.staff.forEach(function (x, i) {
-    html += '<div class="cy-staff"><span class="cy-sp">👤 ' + x.n + ' · 日薪 ' + x.w + '</span>' +
+    const roleTag = x.role === "mgr" ? '<span style="color:#fbbf24;">店长</span>' : "店员";
+    html += '<div class="cy-staff"><span class="cy-sp">👤 ' + x.n + ' · ' + roleTag + ' · 日薪 ' + x.w + ' · 效率 ×' + num(x.eff, 1, 0.5, 2).toFixed(2) + '</span>' +
       '<button class="cy-btn" style="height:25px;font-size:10px;padding:0 8px;" data-a="fire" data-u="' + sh.uid + '" data-i="' + i + '">解雇</button></div>';
   });
-  html += '<button class="cy-btn cy-sp" style="width:100%;height:32px;margin-top:9px;font-size:11.5px;" data-a="hire" data-u="' + sh.uid + '">招聘 1 人 · 30　（日薪 ' + CY_WAGE[sh.type] + '）</button></div>';
+  html += '<div class="cy-row" style="gap:8px;margin-top:9px;">' +
+    '<button class="cy-btn cy-sp" style="height:32px;font-size:11px;" data-a="hire" data-u="' + sh.uid + '">招店员 · 30</button>' +
+    '<button class="cy-btn cy-sp" style="height:32px;font-size:11px;" data-a="hiremgr" data-u="' + sh.uid + '">招店长 · 60</button></div></div>';
 
   html += '<div class="cy-panel"><div class="cy-h">设施升级</div><div class="cy-grid2">' +
     '<button class="cy-btn" style="height:48px;" data-a="up" data-u="' + sh.uid + '">' + (sh.lv >= 4 ? "已满级" : "升级 Lv." + (sh.lv + 1)) + '<br><span style="font-size:10px;color:#9fb4c2;">' + (sh.lv >= 4 ? "—" : Math.round(T.cost * 0.5 * sh.lv)) + '</span></button>' +
@@ -3223,14 +3519,17 @@ function cityBoot() {
     else if (a === "adv") cyAdvanceDay("btn");
     else if (a === "up") cyUpgrade(u);
     else if (a === "deco") cyDeco(u);
-    else if (a === "hire") cyHire(u);
+    else if (a === "hire") cyHire(u, "clerk");
+    else if (a === "hiremgr") cyHire(u, "mgr");
     else if (a === "fire") cyFire(u, Number(i));
     else if (a === "mat") cyBuyMats(u, p, 10);
     else if (a === "stock") cyBuyStock(u, p);
     else if (a === "restock") cyRestockTea(u, 40);
-    else if (a === "restockAll") cyRestockStore(u);
+    else if (a === "restock" + "All") cyRestockStore(u, 40);
     else if (a === "price") cyPrice(u, p, Number(d));
-    else if (a === "fix") cyFixMachine(u);
+    else if (a === "fix") cyFixMachine(u, i === null ? "" : i);
+    else if (a === "fixall") cyFixMachine(u, "");
+    else if (a === "updev") cyUpDevice(u, i);
     else if (a === "mach") cyAddMachine(u);
     else if (a === "open") cyToggleOpen(u);
   });
@@ -3258,425 +3557,37 @@ function cityBoot() {
 }
 
 /* ================= 💼 商业帝国（投资模组） ================= */
-const BIZ_LIST = [
-{ id: "store",   icon: "🏪", name: "楼下便利店",   cost: 300,    base: [10, 26],     risk: 0.10, desc: "现金流最稳，适合起步" },
-{ id: "tea",     icon: "🧋", name: "街角奶茶店",   cost: 800,    base: [25, 70],     risk: 0.18, desc: "学生党口粮，波动不小" },
-{ id: "net",     icon: "🖥️", name: "网咖",         cost: 2000,   base: [60, 170],    risk: 0.26, desc: "周末爆满，检查要停业" },
-{ id: "esports", icon: "🎮", name: "电竞馆",       cost: 6000,   base: [170, 460],   risk: 0.34, desc: "办赛能翻倍，设备很烧钱" },
-{ id: "hotel",   icon: "🏨", name: "小型连锁酒店", cost: 20000,  base: [520, 1500],  risk: 0.30, desc: "旺季很猛，差评影响久" },
-{ id: "corp",    icon: "🏛️", name: "上市公司",     cost: 100000, base: [3000, 9000], risk: 0.22, desc: "真正的印钞机，也容易出幺蛾子" }
-];
-const BIZ_EVENTS = [
-{ w: 30, type: "good", text: "排队爆满，营业额翻倍", mul: 0.9 },
-{ w: 18, type: "good", text: "老客带新客，多赚一笔", mul: 0.5 },
-{ w: 20, type: "bad",  text: "差评刷屏，客流掉了",   mul: -0.5 },
-{ w: 14, type: "bad",  text: "设备故障，维修花钱",   mul: -0.7 },
-{ w: 10, type: "bad",  text: "卫生检查被罚",         fine: 0.04 },
-{ w: 6,  type: "bad",  text: "员工集体请假，停业",   stop: 1 },
-{ w: 2,  type: "good", text: "被媒体推荐，直接爆火", mul: 1.4 }
-];
-function bizData() {
-if (!state.biz || typeof state.biz !== "object") state.biz = { day: 1, units: [], history: [], log: [] };
-if (!Array.isArray(state.biz.units)) state.biz.units = [];
-if (!Array.isArray(state.biz.history)) state.biz.history = [];
-if (!Array.isArray(state.biz.log)) state.biz.log = [];
-if (typeof state.biz.day !== "number") state.biz.day = 1;
-if (typeof state.biz.pop !== "number" || !isFinite(state.biz.pop)) state.biz.pop = 0;
-if (typeof state.biz.orders !== "number" || !isFinite(state.biz.orders)) state.biz.orders = 0;
-state.biz.pop = Math.max(0, Math.min(100, Math.floor(state.biz.pop)));
-state.biz.orders = Math.max(0, Math.min(5, Math.floor(state.biz.orders)));
-return state.biz;
-}
-const BIZ_POP_MAX = 100;
-const BIZ_ORDER_MAX = 5;
-function bizPopMul() { return 1 + bizData().pop * 0.005; }
-function bizAddOrder() {
-const d = bizData();
-if (d.orders >= BIZ_ORDER_MAX) return;
-d.orders += 1;
-saveState();
-refreshBizBtnLabel();
-}
-function refreshBizBtnLabel() {
-const lab = document.getElementById("bizBtnLabel");
-if (!lab) return;
-const d = bizData();
-lab.textContent = d.orders > 0 ? "💼 商业帝国 · 🍔" + d.orders : "💼 商业帝国";
-}
-function bizUnitsOf(id) { return bizData().units.filter(function (u) { return u.id === id; }).length; }
-function bizValue() {
-const units = bizData().units;
-let v = 0;
-for (let i = 0; i < units.length; i++) v += (units[i].cost || 0);
-return v;
-}
-function bizDailyEst() {
-const units = bizData().units;
-let v = 0;
-for (let i = 0; i < units.length; i++) {
-const b = BIZ_LIST.find(function (x) { return x.id === units[i].id; });
-if (b) v += (b.base[0] + b.base[1]) / 2;
-}
-return Math.round(v);
-}
-function bizLog(text, color) {
-const d = bizData();
-d.log.unshift({ t: text, c: color || "#94a3b8" });
-if (d.log.length > 40) d.log.pop();
-}
-function bizRiskLabel(r) { return r < 0.16 ? "低" : (r < 0.3 ? "中" : "高"); }
-function bizPickEvent() {
-let total = 0;
-BIZ_EVENTS.forEach(function (e) { total += e.w; });
-let r = Math.random() * total;
-for (let i = 0; i < BIZ_EVENTS.length; i++) {
-r -= BIZ_EVENTS[i].w;
-if (r <= 0) return BIZ_EVENTS[i];
-}
-return BIZ_EVENTS[0];
-}
-function bizInvest(id) {
-const b = BIZ_LIST.find(function (x) { return x.id === id; });
-if (!b) return false;
-const ov = document.getElementById("startOverlay");
-if (ov && !ov.classList.contains("hidden")) {
-setTicker("💼 先在下面选一个模式开局，才能拿本金去投资。", "#fbbf24");
-return false;
-}
-if (state.balance < b.cost) {
-setTicker("💼 现金不够：" + b.name + " 要 " + b.cost.toLocaleString() + " 币。", "#fb7185");
-return false;
-}
-state.balance -= b.cost;
-bizData().units.push({ uid: Math.random().toString(36).slice(2, 8), id: id, cost: b.cost });
-addHistory("biz", "💼 投资 " + b.name, -b.cost,
-"日均预估 +" + Math.round((b.base[0] + b.base[1]) / 2) + " 币 · 持有 " + bizUnitsOf(id) + " 家");
-bizLog("投资 " + b.name + " −" + b.cost.toLocaleString() + " 币", "#fbbf24");
-saveState();
-updateAllUI();
-renderBizPanel();
-setTicker("💼 已投资 " + b.name + "（第 " + bizUnitsOf(id) + " 家），每天结算产出收益。", "#34d399");
-return true;
-}
-/* 结算一天：收益直接打进余额；silent=true 时只用日志，不弹窗不重渲染 */
-function bizTickDay(silent, mul) {
-const d = bizData();
-if (!d.units.length) {
-d.day += 1;
-d.history.push(0);
-if (d.history.length > 60) d.history.shift();
-if (!silent) {
-setTicker("💼 你还没有产业，先投资一家再经营。", "#fb7185");
-renderBizPanel();
-}
-return { lines: [], total: 0 };
-}
-const market = 0.9 + Math.random() * 0.2;
-const lines = [];
-let total = 0;
-d.units.forEach(function (u) {
-const b = BIZ_LIST.find(function (x) { return x.id === u.id; });
-if (!b) return;
-let inc = (b.base[0] + Math.random() * (b.base[1] - b.base[0])) * market;
-let note = "";
-if (Math.random() < b.risk) {
-const e = bizPickEvent();
-if (e.stop) { inc = 0; note = "⚠️ " + e.text; }
-else if (e.fine) {
-const fine = Math.round(b.cost * e.fine);
-inc = -fine;
-note = "⚠️ " + e.text + "（罚 " + fine.toLocaleString() + "）";
-} else {
-inc = inc * (1 + e.mul);
-note = (e.mul > 0 ? "🎉 " : "⚠️ ") + e.text;
-}
-}
-inc = Math.round(inc);
-total += inc;
-lines.push({ name: b.name, inc: inc, note: note });
-});
-const boost = (typeof mul === "number" && isFinite(mul) && mul > 0) ? mul : 1;
-const popBoost = bizPopMul();
-total = Math.round(total * boost * popBoost);
-state.balance += total;
-d.day += 1;
-d.history.push(total);
-if (d.history.length > 60) d.history.shift();
-bizLog("第 " + (d.day - 1) + " 天结算 净 " + (total >= 0 ? "+" : "") + total.toLocaleString() + " 币" +
-(popBoost > 1.001 ? "（人气 +" + Math.round((popBoost - 1) * 100) + "%）" : ""),
-total >= 0 ? "#34d399" : "#fb7185");
-saveState();
-updateAllUI();
-if (!silent) renderBizPanel();
-return { lines: lines, total: total, market: market };
-}
-function renderBizPanel() {
-const scroll = document.getElementById("bizScroll");
-if (!scroll) return;
-const modeTag = document.getElementById("bizModeTag");
-if (modeTag) {
-modeTag.textContent = state.mode === "survival"
-? "💀 生存模式账本 · 只花生存模式自己的钱"
-: (state.mode === "free" ? "🎲 自由模式账本 · 只花自由模式自己的钱" : "尚未开局 · 请先选一个模式");
-const popTag = document.getElementById("bizPopTag");
-if (popTag) {
-const bd = bizData();
-popTag.textContent = "🔥 人气 " + bd.pop + "/100 ｜ 🍔 待接 " + bd.orders + " 单 ｜ 流水 +" + Math.round((bizPopMul() - 1) * 100) + "%";
-popTag.style.color = bd.pop >= 60 ? "#6ee7b7" : "#a5b4fc";
-}
-}
-const d = bizData();
-const startOv = document.getElementById("startOverlay");
-const notStarted = !!(startOv && !startOv.classList.contains("hidden"));
-const rows = BIZ_LIST.map(function (b) {
-const n = bizUnitsOf(b.id);
-const afford = !notStarted && state.balance >= b.cost;
-const avg = Math.round((b.base[0] + b.base[1]) / 2);
-const btnText = notStarted ? "先开局"
-: (afford ? "投资 " + b.cost.toLocaleString()
-: "还差 " + Math.max(1, b.cost - Math.floor(state.balance)).toLocaleString());
-return '<div class="biz-item' + (n ? " owned" : "") + '">' +
-'<div class="biz-l1"><div class="biz-ico">' + b.icon + '</div>' +
-'<div class="biz-nm">' + b.name + (n ? '<span class="biz-own">×' + n + '</span>' : '') + '</div></div>' +
-'<div class="biz-l2"><div class="biz-meta">投入 <b>' + b.cost.toLocaleString() + '</b> · 日均 <b style="color:#34d399">+' + avg +
-'</b> · 风险 ' + bizRiskLabel(b.risk) + '<br>' + b.desc + '</div>' +
-'<button class="biz-buy' + (afford ? "" : " off") + '" data-biz-buy="' + b.id + '">' + btnText + '</button></div></div>';
-}).join("");
-scroll.innerHTML =
-'<div class="biz-sum">' +
-'<div>现金<b>' + Math.floor(state.balance).toLocaleString() + '</b></div>' +
-'<div>产业<b>' + d.units.length + ' 家</b><span class="biz-val">估值 ' + bizValue().toLocaleString() + '</span></div>' +
-'<div>日均<b>+' + bizDailyEst().toLocaleString() + '</b></div>' +
-'</div>' + rows;
-const logBox = document.createElement("div");
-logBox.className = "biz-log";
-if (d.log.length) {
-d.log.slice(0, 50).forEach(function (l) {
-const line = document.createElement("div");
-line.textContent = str(l.t, 80);
-line.style.color = LOG_COLORS.indexOf(l.c) >= 0 ? l.c : "#94a3b8";
-logBox.appendChild(line);
-});
-} else {
-const line = document.createElement("div");
-line.textContent = "还没有经营记录";
-logBox.appendChild(line);
-}
-scroll.appendChild(logBox);
-scroll.querySelectorAll("[data-biz-buy]").forEach(function (btn) {
-btn.onclick = function () { bizInvest(btn.dataset.bizBuy); };
-});
-const foot = document.getElementById("bizFoot");
-if (!foot) return;
-const ov = document.getElementById("startOverlay");
-if (ov && !ov.classList.contains("hidden")) {
-foot.innerHTML = '<div style="font-size:11.5px;color:#94a3b8;line-height:1.7;text-align:center;width:100%;">👆 先选自由模式或生存模式开局，再回来买产业。</div>';
-} else if (state.mode === "survival") {
-foot.innerHTML = '<div style="font-size:11.5px;color:#94a3b8;line-height:1.7;text-align:center;width:100%;">💀 生存模式：生意跟着【⏭ 下一天】结算，达标进下一天时收益自动到账。</div>';
-} else {
-foot.innerHTML = '<button id="bizTickBtn" class="diner-open-btn">🍔 开门营业（做一单 = 一天）</button>';
-const tb = document.getElementById("bizTickBtn");
-if (tb) tb.onclick = function () { dinerOpen(); };
-}
-}
-
-/* ===== 🍔 老爹式营业：一单 = 一天 ===== */
-const DINER_TIME = 20;
-const DINER_DISHES = [
-{ face: "🧑‍💼", who: "加班白领", dish: "牛肉汉堡",
-steps: [
-{ label: "面包", opts: ["芝麻面包", "原味面包", "全麦面包"] },
-{ label: "肉排", opts: ["牛肉排", "鸡胸排", "培根"] },
-{ label: "酱料", opts: ["番茄酱", "黄芥末", "照烧汁"] }
-] },
-{ face: "👩‍🎓", who: "下课学生", dish: "芝士汉堡",
-steps: [
-{ label: "面包", opts: ["全麦面包", "芝麻面包", "原味面包"] },
-{ label: "肉排", opts: ["培根", "牛肉排", "鸡胸排"] },
-{ label: "酱料", opts: ["照烧汁", "番茄酱", "黄芥末"] }
-] },
-{ face: "🧔", who: "熟客大叔", dish: "双拼汉堡",
-steps: [
-{ label: "面包", opts: ["原味面包", "全麦面包", "芝麻面包"] },
-{ label: "肉排", opts: ["鸡胸排", "培根", "牛肉排"] },
-{ label: "酱料", opts: ["黄芥末", "照烧汁", "番茄酱"] }
-] }
-];
-let dinerRun = null;
-function dinerOpen() {
-const d = bizData();
-const ov = document.getElementById("startOverlay");
-if (ov && !ov.classList.contains("hidden")) { setTicker("💼 先在下面选一个模式开局，才有客人上门。", "#fbbf24"); return; }
-if (!d.units.length) { setTicker("💼 先投资一家店，才有客人上门。", "#fb7185"); return; }
-const dish = DINER_DISHES[Math.floor(Math.random() * DINER_DISHES.length)];
-const useOrder = d.orders > 0;
-if (useOrder) { d.orders -= 1; saveState(); refreshBizBtnLabel(); }
-dinerRun = {
-dish: dish, useOrder: useOrder, popSnap: d.pop,
-ans: dish.steps.map(function (s) { return Math.floor(Math.random() * s.opts.length); }),
-step: 0, score: 0, left: DINER_TIME, pos: 6, dir: 1, over: false, timeout: false, timer: null
-};
-const dc = document.getElementById("dinerCloseBtn");
-if (dc) dc.onclick = function () {
-document.getElementById("dinerModal").classList.add("hidden");
-dinerClockStop();
-setTicker("💼 这一天没接待完客人，不计收益。", "#fbbf24");
-};
-document.getElementById("dinerModal").classList.remove("hidden");
-renderDiner();
-dinerClockStart();
-}
-function dinerClockStart() {
-dinerClockStop();
-dinerRun.timer = setInterval(function () {
-if (!dinerRun || dinerRun.over) return;
-dinerRun.left = Math.max(0, dinerRun.left - 0.1);
-const tf = document.getElementById("dinerTimerFill");
-if (tf) tf.style.width = (dinerRun.left / DINER_TIME * 100) + "%";
-if (dinerRun.step === 3) {
-dinerRun.pos += dinerRun.dir * 4;
-if (dinerRun.pos >= 100) { dinerRun.pos = 100; dinerRun.dir = -1; }
-if (dinerRun.pos <= 0) { dinerRun.pos = 0; dinerRun.dir = 1; }
-const nd = document.getElementById("dinerNeedle");
-if (nd) nd.style.left = dinerRun.pos + "%";
-}
-if (dinerRun.left <= 0) dinerFinish(true);
-}, 100);
-}
-function dinerClockStop() {
-if (dinerRun && dinerRun.timer) { clearInterval(dinerRun.timer); dinerRun.timer = null; }
-}
-function renderDiner() {
-const box = document.getElementById("dinerBody");
-if (!box || !dinerRun) return;
-const r = dinerRun;
-box.replaceChildren();
-const cust = document.createElement("div"); cust.className = "diner-cust";
-const face = document.createElement("div"); face.className = "diner-face"; face.textContent = r.dish.face;
-const info = document.createElement("div");
-const who = document.createElement("div"); who.className = "diner-who";
-who.textContent = r.dish.who + " · 点了「" + r.dish.dish + "」";
-const order = document.createElement("div"); order.className = "diner-order";
-order.textContent = "订单：" + r.dish.steps.map(function (s, i) { return s.opts[r.ans[i]]; }).join(" · ");
-info.append(who, order); cust.append(face, info);
-const timer = document.createElement("div"); timer.className = "diner-timer";
-const fill = document.createElement("div"); fill.id = "dinerTimerFill";
-fill.style.width = (r.left / DINER_TIME * 100) + "%";
-timer.appendChild(fill);
-const pop = document.createElement("div"); pop.className = "diner-pop";
-pop.textContent = "🔥 人气 " + r.popSnap + "/100 · 今日流水 +" + Math.round((1 + r.popSnap * 0.005 - 1) * 100) + "%" +
-(r.useOrder ? " ｜ 🍔 赌客点的单（小费 +30%）" : " ｜ 路人散客");
-box.append(cust, pop, timer);
-if (r.step < 3) {
-const st = r.dish.steps[r.step];
-const q = document.createElement("div"); q.className = "diner-q";
-q.textContent = "第 " + (r.step + 1) + " 步 · 选" + st.label;
-const opts = document.createElement("div"); opts.className = "diner-opts";
-st.opts.forEach(function (txt, idx) {
-const b = document.createElement("button");
-b.type = "button"; b.className = "diner-opt"; b.textContent = txt;
-b.onclick = function () { dinerPick(idx); };
-opts.appendChild(b);
-});
-box.append(q, opts);
-return;
-}
-const q = document.createElement("div"); q.className = "diner-q";
-q.textContent = "第 4 步 · 控火候：指针进绿区点「起锅」";
-const heat = document.createElement("div"); heat.className = "diner-heat";
-const zone = document.createElement("div"); zone.className = "diner-zone";
-const needle = document.createElement("div"); needle.className = "diner-needle"; needle.id = "dinerNeedle";
-needle.style.left = r.pos + "%";
-heat.append(zone, needle);
-const stopBtn = document.createElement("button");
-stopBtn.type = "button"; stopBtn.className = "diner-stop"; stopBtn.textContent = "🔥 起锅";
-stopBtn.onclick = function () { dinerStopHeat(); };
-box.append(q, heat, stopBtn);
-}
-function dinerPick(idx) {
-const r = dinerRun;
-if (!r || r.over || r.step >= 3) return;
-if (idx === r.ans[r.step]) r.score += 20;
-r.step += 1;
-renderDiner();
-if (r.step === 3) dinerClockStart();
-}
-function dinerStopHeat() {
-const r = dinerRun;
-if (!r || r.over || r.step !== 3) return;
-const gap = Math.abs(r.pos - 50);
-if (gap <= 4) r.score += 40;
-else if (gap <= 9) r.score += 24;
-else r.score += 8;
-r.step = 4;
-dinerFinish(false);
-}
-function dinerFinish(timeout) {
-const r = dinerRun;
-if (!r || r.over) return;
-r.over = true; r.timeout = !!timeout;
-dinerClockStop();
-const d = bizData();
-const popBefore = d.pop;
-const score = timeout ? Math.round(r.score * 0.5) : r.score;
-const mul = 0.7 + score * 0.009;
-const res = bizTickDay(false, mul);
-let popDelta = timeout ? -8 : Math.round(score / 100 * 12);
-if (!timeout && r.useOrder) popDelta = Math.round(popDelta * 1.5);
-d.pop = Math.max(0, Math.min(BIZ_POP_MAX, popBefore + popDelta));
-let tip = 0;
-if (!timeout) {
-tip = Math.round(bizDailyEst() * 0.15 * (score / 100) * (r.useOrder ? 1.3 : 1));
-if (tip > 0) {
-state.balance += tip;
-addHistory("biz", "🍔 客人的小费", tip, "满意度 " + score + " 分 · 当日倍率 " + mul.toFixed(2) + "x" + (r.useOrder ? " · 赌客点的单" : ""));
-}
-}
-saveState();
-updateAllUI();
-renderDinerResult(score, mul, res.total, tip, timeout, popDelta, popBefore);
-}
-function renderDinerResult(score, mul, total, tip, timeout, popDelta, popBefore) {
-const box = document.getElementById("dinerBody");
-if (!box) return;
-box.replaceChildren();
-const wrap = document.createElement("div"); wrap.className = "diner-result";
-const big = document.createElement("div"); big.className = "diner-big";
-big.textContent = timeout ? "客人等太久跑了" : (score >= 80 ? "客人非常满意" : score >= 50 ? "客人还算满意" : "客人有点不爽");
-big.style.color = timeout ? "#fb7185" : (score >= 80 ? "#34d399" : score >= 50 ? "#fbbf24" : "#fb7185");
-const rk = document.createElement("div"); rk.className = "diner-line";
-rk.textContent = "手艺分 " + score + " / 100";
-const r1 = document.createElement("div"); r1.className = "diner-line";
-r1.textContent = "今日营业倍率 " + mul.toFixed(2) + "x（" + (mul >= 1 ? "比平时好" : "比平时差") + "）";
-const r2 = document.createElement("div"); r2.className = "diner-line";
-r2.textContent = "今日净收益 " + (total >= 0 ? "+" : "") + total.toLocaleString() + " 币";
-const r3 = document.createElement("div"); r3.className = "diner-line";
-r3.textContent = tip > 0 ? "客人小费 +" + tip.toLocaleString() + " 币" + (dinerRun.useOrder ? "（赌客加成）" : "") : (timeout ? "没有小费" : "这次没给小费");
-const r4 = document.createElement("div"); r4.className = "diner-line";
-r4.textContent = "人气 " + popBefore + " → " + (popBefore + popDelta) + " / 100（" + (popDelta > 0 ? "+" : "") + popDelta + "）" +
-" · 明天流水 +" + Math.round(((1 + Math.max(0, Math.min(100, popBefore + popDelta)) * 0.005) - 1) * 100) + "%";
-r4.style.color = popDelta >= 0 ? "#6ee7b7" : "#fda4af";
-const btn = document.createElement("button");
-btn.type = "button"; btn.className = "diner-close-btn"; btn.textContent = "收工，回商业帝国";
-btn.onclick = function () {
-document.getElementById("dinerModal").classList.add("hidden");
-renderBizPanel();
-};
-wrap.append(big, rk, r1, r2, r3, r4, btn);
-box.appendChild(wrap);
-}
-
+/* ===== 旧六产业（酒店 / 电竞馆 / 上市公司等）与「老爹营业」小游戏已彻底下线 =====
+   旧产业链路不再参与任何结算；旧资产已在城市经营迁移时按 70% 折价并入钱包。
+   以下仅为兼容旧调用点的空桩，不产生任何收益或扣款。 */
+function bizData() { return { day: 1, units: [], history: [], log: [], pop: 0, orders: 0 }; }
+function bizPopMul() { return 1; }
+function bizAddOrder() {}
+function refreshBizBtnLabel() {}
+function bizUnitsOf() { return []; }
+function bizValue() { return 0; }
+function bizDailyEst() { return 0; }
+function bizLog() {}
+function bizRiskLabel() { return ""; }
+function bizPickEvent() { return null; }
+function bizInvest() {}
+function bizTickDay() { return { lines: [], total: 0 }; }
+function renderBizPanel() {}
 function openBizPanel() {
-renderBizPanel();
-openModal("bizModal");
+if (typeof cyOpen === "function") { cyOpen(); return; }
 }
 /* ================= 生存模式：天数 / 目标 / 5 分钟限时 ================= */
 const DAY_SECONDS = 300;
 const DAY1_TARGET = 2000;
 const TARGET_RATIO = 5.5;
 function netWorth() {
-// 💼 产业投入不计入达标口径：达标只看「现金 − 负债」，投资收益已打进现金
-return state.mode === "survival" ? (state.balance - state.debt) : state.balance;
+/* 净资产 = 现金 − 银行负债 + 店铺净资产（店铺资产含设备与库存，负债含欠款挂账） */
+let bizNet = 0;
+try {
+if (state.city) bizNet = (cyAsset() - (cityData().debt || 0));
+} catch (e) { bizNet = 0; }
+const base = state.balance - state.debt;
+return state.mode === "survival" ? (base + bizNet) : (base + (bizNet > 0 ? bizNet : 0));
 }
 function renderSurvivalHud() {
 const hud = document.getElementById("survivalHud");
@@ -3726,12 +3637,7 @@ endSurvivalDay();
 function endSurvivalDay() {
 if (state.mode !== "survival" || state.survivalEnded) return;
 const target = state.dayTarget || DAY1_TARGET;
-const bizSettled = bizTickDay(true);   // 💼 生意跟着「下一天」结算，收益先打进余额
 try { cyAdvanceDay("survival"); } catch (e) { /* 城市结算失败不阻断生存流程 */ }
-if (bizSettled && bizSettled.total) {
-addHistory("biz", "💼 生意结算", bizSettled.total,
-`${bizSettled.lines.length} 家产业 · 第 ${bizData().day - 1} 天`);
-}
 const nw = netWorth();
 if (nw >= target) {
 const finishedDay = state.day || 1;
@@ -3813,7 +3719,7 @@ if (!minesActive) return;
 if (minesPos > 0) {
 cashOutMines(true);
 } else {
-state.balance += minesBet;
+changeMoney(minesBet, "refund", "踩地雷离桌自动结算", "mines");
 minesActive = false;
 minesPos = 0;
 minesBoomStep = -1;
@@ -3852,6 +3758,10 @@ if (wipe) {
 try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
 state = {
 mode: null,
+slots: { free: null, survival: null },
+schema: SAVE_SCHEMA,
+transactions: [],
+city: cyDefaultCity(),
 balance: INITIAL_BALANCE,
 debt: 0,
 totalSpins: 0,
