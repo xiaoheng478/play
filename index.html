@@ -417,7 +417,7 @@ radial-gradient(circle at 88% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 42%)
 <div id="startMain">
 <div class="start-title">🌃 珩の虚拟娱乐城</div>
 <p class="start-sub">五大玩法固定概率 · 理论返奖率 92–96% · 初始 500 币 · 双模式各自独立记账</p>
-<p class="start-sub" style="font-size:10.5px;color:#475569;margin-top:4px;">构建 2026-12-07d · 规则口径已全站对齐</p>
+<p class="start-sub" style="font-size:10.5px;color:#475569;margin-top:4px;">构建 2026-12-07e · 规则口径已全站对齐</p>
 <div id="resumeCard" class="resume-card hidden">
 <div>
 <div class="resume-title">📂 检测到上次存档</div>
@@ -2927,7 +2927,7 @@ let cyPending = { key: "", t: 0 };
 function cyDefaultCity() {
   return {
     day: 1, shops: [], cumRev: 0, cumCogs: 0, cumOpex: 0, cumCost: 0,
-    debt: 0, tx: [], log: [], settledDay: 1, settledIds: [], migrated: 0
+    debt: 0, tx: [], log: [], settledDay: 1, settledIds: [], migrated: 0, lvMax: 1
   };
 }
 function cyClamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
@@ -2948,12 +2948,13 @@ function cityData() {
   const c = state.city;
   c.day = Math.floor(num(c.day, 1, 1, 100000));
   c.settledDay = num(c.settledDay, 1, 0, 100000);
-  c.cumRev = num(c.cumRev, 0, 0, 1e12);
-  c.cumCogs = num(c.cumCogs, 0, 0, 1e12);
-  c.cumOpex = num(c.cumOpex, 0, 0, 1e12);
-  c.cumCost = num(c.cumCost, num(c.cumCogs, 0, 0, 1e12) + num(c.cumOpex, 0, 0, 1e12), 0, 1e12);
-  c.debt = num(c.debt, 0, 0, 1e12);
+  c.cumRev = Math.round(num(c.cumRev, 0, 0, 1e12));
+  c.cumCogs = Math.round(num(c.cumCogs, 0, 0, 1e12));
+  c.cumOpex = Math.round(num(c.cumOpex, 0, 0, 1e12));
+  c.cumCost = Math.round(num(c.cumCost, num(c.cumCogs, 0, 0, 1e12) + num(c.cumOpex, 0, 0, 1e12), 0, 1e12));
+  c.debt = Math.round(num(c.debt, 0, 0, 1e12));
   c.migrated = num(c.migrated, 0, 0, 1);
+  c.lvMax = Math.floor(num(c.lvMax, 0, 0, 4));
   if (!Array.isArray(c.shops)) c.shops = [];
   c.shops = c.shops.slice(0, CY_MAX_SHOPS).map(cyShopFix).filter(Boolean);
   if (!Array.isArray(c.tx)) c.tx = [];
@@ -3083,7 +3084,9 @@ function cyLevel() {
   CY_UNLOCK.forEach(u => {
     if (profit >= u.profit && days >= u.days) lv = Math.max(lv, u.lv);
   });
-  return lv;
+  /* 阶段等级只进不退：一经解锁即锁定（lvMax 持久化于存档），其后亏损令累计净利跌破门槛也不回退，已解锁的店铺上限不倒退 */
+  if (lv > (c.lvMax || 0)) c.lvMax = lv;
+  return Math.max(lv, c.lvMax || 1);
 }
 function cyAllowedShops() { return Math.min(CY_MAX_SHOPS, CY_LEVEL_SHOPS[cyLevel()] || 1); }
 
@@ -3115,6 +3118,9 @@ function cyStaffEff(sh) {
   if (!sh.staff.length) return 0;
   return sh.staff.reduce(function (a, x) { return a + num(x.eff, 1, 0.5, 2); }, 0);
 }
+/* 店铺营业状态的唯一口径：地图卡片、店铺列表与管理页共用，避免同店多处状态打架 */
+function cyShopStateText(sh) { return sh.open ? "营业中" : "已歇业"; }
+
 function cyShopAlert(sh) {
   if (!sh.open) return "暂停营业";
   if (sh.type === "tea") {
@@ -3209,22 +3215,29 @@ function cySettleTea(sh) {
   const lostRatio = total > 0 ? lost / total : 0;
   let d = -lostRatio * 9 + sh.deco * 0.7 + (eff >= 2 ? 1.4 : 0) - (eff === 0 ? 4 : 0);
   sh.satisfy = cyClamp(sh.satisfy + (d === 0 ? 0.5 : d), 25, 100);
-  return { rev: rev, cogs: cogs, opex: opex, sold: sold, traffic: traffic, note: "售出 " + sold + " 杯 · 客流 " + traffic };
+  return { rev: Math.round(rev), cogs: Math.round(cogs), opex: opex, sold: sold, traffic: traffic, note: "售出 " + sold + " 杯 · 客流 " + traffic };
 }
 
 /* ---------- 💻 网咖：可用机位×营业时长×上座率，设备等级与耐久直接决定接待力 ---------- */
-function cySettleNet(sh) {
-  const T = CY_TYPES.net;
+/* 网咖上座率：结算与调价预览共用同一公式，避免两处口径漂移 */
+function cyNetOcc(sh, price) {
   const total = sh.devices.length;
   const usable = sh.devices.filter(function (d) { return d.dur > 0; }).length;
   const avgLv = total ? sh.devices.reduce(function (a, d) { return a + d.lv; }, 0) / total : 1;
-  const price = num(sh.prices.net, T.initPrice.net, 1, 60);
   const faultRatio = total ? (total - usable) / total : 1;
   const occ = cyClamp(0.34 + sh.satisfy / 210 + (8 - price) / 26 + (avgLv - 1) * 0.07 - faultRatio * 0.5, 0.05, 1);
+  return { occ: occ, usable: usable, total: total, avgLv: avgLv };
+}
+
+function cySettleNet(sh) {
+  const T = CY_TYPES.net;
+  const price = num(sh.prices.net, T.initPrice.net, 1, 60);
+  const oc = cyNetOcc(sh, price);
+  const total = oc.total, usable = oc.usable, avgLv = oc.avgLv, occ = oc.occ;
   const seats = usable * T.hours;
   const cust = Math.round(seats * occ * cyJit(0.18));
   const rev = Math.round(cust * price * (1 + 0.1 * (avgLv - 1)));
-  const elec = Math.round(usable * T.hours * T.elec * 10) / 10;
+  const elec = Math.round(usable * T.hours * T.elec);
   const opex = cyStaffWage(sh) + T.rent + elec;
   /* 耐久损耗：等级越高越耐用；低耐久机器有概率彻底趴窝 */
   sh.devices.forEach(function (d) {
@@ -3263,28 +3276,28 @@ function cySettleStore(sh) {
   const total = sold + lost;
   const lostRatio = total > 0 ? lost / total : 0;
   sh.satisfy = cyClamp(sh.satisfy + (sh.deco * 0.7 - lostRatio * 8 + (sh.staff.length ? 0.6 : -4)), 25, 100);
-  return { rev: rev, cogs: cogs, opex: opex, sold: sold, traffic: traffic, note: "售出 " + sold + " 件 · 客流 " + traffic };
+  return { rev: Math.round(rev), cogs: Math.round(cogs), opex: opex, sold: sold, traffic: traffic, note: "售出 " + sold + " 件 · 客流 " + traffic };
 }
 
 function cySettleShop(sh) {
   if (!sh.open) {
     const opex = cyStaffWage(sh) + CY_TYPES[sh.type].rent * 0.5;
-    sh.todayRev = 0; sh.todayCogs = 0; sh.todayOpex = Math.round(opex * 100) / 100;
+    sh.todayRev = 0; sh.todayCogs = 0; sh.todayOpex = Math.round(opex);
     sh.todayCost = sh.todayOpex; sh.todayProfit = -sh.todayOpex; sh.todayTraffic = 0;
     sh.cumOpex += sh.todayOpex; sh.cumCost += sh.todayOpex; sh.ops += 1;
     return { rev: 0, cogs: 0, opex: opex, sold: 0, traffic: 0, note: "歇业（工资照付）" };
   }
   const r = sh.type === "tea" ? cySettleTea(sh) : (sh.type === "net" ? cySettleNet(sh) : cySettleStore(sh));
-  sh.todayRev = Math.round(r.rev * 100) / 100;
-  sh.todayCogs = Math.round((r.cogs || 0) * 100) / 100;
-  sh.todayOpex = Math.round((r.opex || 0) * 100) / 100;
-  sh.todayCost = Math.round((sh.todayCogs + sh.todayOpex) * 100) / 100;
-  sh.todayProfit = Math.round((sh.todayRev - sh.todayCost) * 100) / 100;
+  sh.todayRev = Math.round(r.rev);
+  sh.todayCogs = Math.round(r.cogs || 0);
+  sh.todayOpex = Math.round(r.opex || 0);
+  sh.todayCost = sh.todayCogs + sh.todayOpex;
+  sh.todayProfit = sh.todayRev - sh.todayCost;
   sh.todayTraffic = r.traffic || 0;
   sh.cumRev += sh.todayRev;
   sh.cumCogs += sh.todayCogs;
   sh.cumOpex += sh.todayOpex;
-  sh.cumCost = Math.round((sh.cumCogs + sh.cumOpex) * 100) / 100;
+  sh.cumCost = Math.round(sh.cumCogs + sh.cumOpex);
   sh.ops += 1;
   return { rev: sh.todayRev, cogs: sh.todayCogs, opex: sh.todayOpex, profit: sh.todayProfit, note: r.note };
 }
@@ -3319,23 +3332,23 @@ function cySettleBusinessDay(settleDay, internal) {
       const r = cySettleShop(sh);
       rev += r.rev; cogs += r.cogs || 0; opex += r.opex || 0; traffic += r.traffic || 0;
     });
-    rev = Math.round(rev * 100) / 100;
-    cogs = Math.round(cogs * 100) / 100;
-    opex = Math.round(opex * 100) / 100;
-    const profit = Math.round((rev - cogs - opex) * 100) / 100;
+    rev = Math.round(rev);
+    cogs = Math.round(cogs);
+    opex = Math.round(opex);
+    const profit = rev - cogs - opex;
 
     if (rev > 0) changeMoney(rev, "revenue", "第 " + day + " 天营业额（" + c.shops.length + " 家店）", sid);
     let unpaid = 0;
     if (opex > 0) {
-      const pay = Math.round(Math.min(opex, Math.max(0, state.balance)) * 100) / 100;
+      const pay = Math.min(opex, Math.floor(Math.max(0, state.balance)));
       if (pay > 0) changeMoney(-pay, "opex", "第 " + day + " 天经营费用（工资/房租/水电）", sid);
-      unpaid = Math.round((opex - pay) * 100) / 100;
-      if (unpaid > 0) { c.debt = Math.round((c.debt + unpaid) * 100) / 100; cyLog("第 " + day + " 天经营费用不足，欠款挂账 " + unpaid); }
+      unpaid = opex - pay;
+      if (unpaid > 0) { c.debt = Math.round(c.debt + unpaid); cyLog("第 " + day + " 天经营费用不足，欠款挂账 " + unpaid); }
     }
-    c.cumRev = Math.round((c.cumRev + rev) * 100) / 100;
-    c.cumCogs = Math.round((c.cumCogs + cogs) * 100) / 100;
-    c.cumOpex = Math.round((c.cumOpex + opex) * 100) / 100;
-    c.cumCost = Math.round((c.cumCogs + c.cumOpex) * 100) / 100;
+    c.cumRev = Math.round(c.cumRev + rev);
+    c.cumCogs = Math.round(c.cumCogs + cogs);
+    c.cumOpex = Math.round(c.cumOpex + opex);
+    c.cumCost = Math.round(c.cumCogs + c.cumOpex);
     cyPushTx("第" + day + "天 营业额", rev, "rev");
     cyPushTx("第" + day + "天 销售成本（已售商品采购成本）", -cogs, "cogs");
     cyPushTx("第" + day + "天 经营费用（工资/房租/水电）", -opex, "opex");
@@ -3495,7 +3508,7 @@ function cyFire(uid, idx) {
 
 /* 采购统一走这里：现金 -成本，库存 +数量（记「库存资产」，不当期计入经营成本） */
 function cyProcure(sh, items, desc) {
-  const cost = Math.round(items.reduce(function (a, x) { return a + x.cost; }, 0) * 10) / 10;
+  const cost = Math.round(items.reduce(function (a, x) { return a + x.cost; }, 0));
   if (cost <= 0) return cyToast("没有需要采购的东西");
   if (state.balance < cost) return cyToast("余额不足，需要 " + cost);
   const m = changeMoney(-cost, "purchase", desc + " · " + CY_INFO[sh.type].name, sh.uid);
@@ -3647,6 +3660,27 @@ function cyToggleOpen(uid) {
   cyToast(sh.open ? "开始营业" : "暂停营业（员工工资与半额房租照付）");
 }
 
+/* 关店清算：按店铺资产 50% 回收现金，库存与员工一并结清，店铺名额立即释放（经营数量随 shops 数组实时更新） */
+function cyCloseShop(uid) {
+  const c = cityData();
+  const sh = cyFindShop(uid);
+  if (!sh) return;
+  const refund = Math.floor(cyShopAsset(sh) * 0.5);
+  if (!cyConfirm("close_" + uid, "确认关闭这家" + CY_INFO[sh.type].name + "？清算回收 " + refund + " 币（资产的 50%），库存与员工一并结清，名额立即释放。")) return;
+  const name = CY_INFO[sh.type].name;
+  c.shops = c.shops.filter(function (x) { return x.uid !== uid; });
+  if (refund > 0) {
+    changeMoney(refund, "other", "关店清算 · " + name, "close_" + uid);
+    cyPushTx("关店清算回收 · " + name, refund, "rev");
+  }
+  cyLog("关店清算：" + name + " 已关闭，回收 " + refund + "，现有店铺 " + c.shops.length + " 家");
+  if (cyDetailUid === uid) cyDetailUid = null;
+  saveState();
+  updateAllUI();
+  cyRender();
+  cyToast("已关店清算，回收 " + refund + " 币，名额已释放（现有 " + c.shops.length + " 家）");
+}
+
 /* ---------- 🖼 界面 ---------- */
 function cyToast(msg) {
   let el = document.getElementById("cyToastBox");
@@ -3719,8 +3753,8 @@ function cyRenderCityView() {
     const sh = c.shops[i];
     if (sh) {
       const al = cyShopAlert(sh);
-      const profitTag = (sh.ops > 0) ? (sh.todayProfit >= 0 ? "+" + Math.round(sh.todayProfit) : String(Math.round(sh.todayProfit))) : "未营业";
-      const pcol = sh.todayProfit >= 0 ? "#6ee7b7" : "#fda4af";
+      const profitTag = (sh.ops > 0) ? (sh.todayProfit >= 0 ? "+" + Math.round(sh.todayProfit) : String(Math.round(sh.todayProfit))) : cyShopStateText(sh);
+      const pcol = sh.ops > 0 ? (sh.todayProfit >= 0 ? "#6ee7b7" : "#fda4af") : (sh.open ? "#7dd3fc" : "#94a3b8");
       g += '<g data-a="detail" data-u="' + sh.uid + '" style="cursor:pointer;">' +
         '<rect x="' + (slot.x - 48) + '" y="' + (slot.y - 74) + '" width="96" height="110" fill="transparent"/>' +
         cyBuildingSvg(sh.type, slot.x, slot.y, sh.lv) +
@@ -3915,7 +3949,7 @@ function cyRenderDetail() {
   const T = CY_TYPES[sh.type];
   const net = sh.cumRev - sh.cumCogs - sh.cumOpex;
   let html = '<div class="cy-row" style="margin-bottom:10px;"><button class="cy-btn" data-a="back" style="height:32px;font-size:11.5px;">← 返回</button>' +
-    '<div class="cy-sp" style="text-align:right;"><span class="cy-pill ' + (sh.open ? "pos" : "warn") + '">' + (sh.open ? "营业中" : "已歇业") + '</span></div></div>';
+    '<div class="cy-sp" style="text-align:right;"><span class="cy-pill ' + (sh.open ? "pos" : "warn") + '">' + cyShopStateText(sh) + '</span></div></div>';
   html += '<div class="cy-panel"><div class="cy-row" style="gap:10px;">' +
     '<div class="cy-ico" style="width:44px;height:44px;flex:0 0 44px;font-size:23px;">' + CY_INFO[sh.type].icon + '</div>' +
     '<div class="cy-sp"><div class="cy-nm">' + CY_INFO[sh.type].name + '　<span style="color:' + CY_INFO[sh.type].color + ';font-size:11px;">Lv.' + sh.lv + '</span></div>' +
@@ -3950,10 +3984,15 @@ function cyRenderDetail() {
     html += '</div>';
   } else if (sh.type === "net") {
     const usable = sh.devices.filter(function (d) { return d.dur > 0; }).length;
+    const priceNow = num(sh.prices.net, T.initPrice.net, 1, 60);
+    const ocPrev = cyNetOcc(sh, priceNow);
+    const estCust = Math.round(ocPrev.usable * T.hours * ocPrev.occ);
+    const estRev = Math.round(estCust * priceNow * (1 + 0.1 * (ocPrev.avgLv - 1)));
     html += '<div class="cy-panel"><div class="cy-h">机器与收费</div>' +
       '<div class="cy-grid3">' + cyCell("机位", sh.devices.length) + cyCell("可用", usable) + cyCell("故障", sh.devices.length - usable) + '</div>' +
       '<div class="cy-row" style="margin-top:10px;"><span class="cy-sp" style="font-size:11.5px;color:#cbd5e1;">每小时收费（元）</span>' + cyPriceCtl(sh, "net", num(sh.prices.net, T.initPrice.net, 1, 60), T.initPrice.net) + '</div>' +
       '<div class="cy-sub" style="margin-top:6px;">营业 ' + T.hours + ' 小时/天 · 电费 ' + T.elec + '/机时 · 设备等级越高，单价系数越高、耐久掉得越慢。</div>' +
+      '<div class="cy-sku-line" style="margin-top:6px;">预期上座率 <b style="color:#7dd3fc;">' + Math.round(ocPrev.occ * 100) + '%</b> · 预估日机时 ' + estCust + 'h · 预估日收入 ' + estRev + '（与结算同一公式，未计随机波动）</div>' +
       '<div class="cy-row" style="margin-top:9px;gap:8px;">' +
       '<button class="cy-btn cy-sp" data-a="fixall" data-u="' + sh.uid + '">🔧 全部维修 · ' + (T.fixCost * sh.devices.filter(function (d) { return d.dur < 100; }).length) + '</button>' +
       '<button class="cy-btn cy-sp" data-a="mach" data-u="' + sh.uid + '">＋机位 · ' + T.addCost + '</button></div></div>';
@@ -3998,7 +4037,8 @@ function cyRenderDetail() {
   html += '<div class="cy-panel"><div class="cy-h">设施升级</div><div class="cy-grid2">' +
     '<button class="cy-btn" style="height:48px;" data-a="up" data-u="' + sh.uid + '">' + (sh.lv >= 4 ? "已满级" : "升级 Lv." + (sh.lv + 1)) + '<br><span style="font-size:10px;color:#9fb4c2;">' + (sh.lv >= 4 ? "—" : Math.round(T.cost * 0.5 * sh.lv)) + '</span></button>' +
     '<button class="cy-btn" style="height:48px;" data-a="deco" data-u="' + sh.uid + '">' + (sh.deco >= 3 ? "装修满级" : "装修 " + (sh.deco + 1) + " 级") + '<br><span style="font-size:10px;color:#9fb4c2;">' + (sh.deco >= 3 ? "—" : 120 * (sh.deco + 1)) + '</span></button></div>' +
-    '<button class="cy-btn wide" style="height:34px;margin-top:8px;font-size:11.5px;" data-a="open" data-u="' + sh.uid + '">' + (sh.open ? "暂停营业（工资照付）" : "恢复营业") + '</button></div>';
+    '<button class="cy-btn wide" style="height:34px;margin-top:8px;font-size:11.5px;" data-a="open" data-u="' + sh.uid + '">' + (sh.open ? "暂停营业（工资照付）" : "恢复营业") + '</button>' +
+    '<button class="cy-btn wide" style="height:34px;margin-top:8px;font-size:11.5px;color:#fda4af;border-color:rgba(244,63,94,.4);" data-a="closeshop" data-u="' + sh.uid + '">关闭店铺（清算回收 ' + Math.floor(cyShopAsset(sh) * 0.5) + '）</button></div>';
 
   html += '<div class="cy-closebar"><button class="cy-btn ' + (state.mode === "survival" ? "off" : "pri") + ' wide" data-a="adv">' + (state.mode === "survival" ? "生存模式 · 每天自动结算" : "⏭ 经营一天（结算全部店铺）") + '</button></div>';
   document.getElementById("cityBody").innerHTML = html;
@@ -4166,6 +4206,7 @@ function cityBoot() {
     else if (a === "export") cyExportSave();
     else if (a === "import") cyImportSavePick();
     else if (a === "open") cyToggleOpen(u);
+    else if (a === "closeshop") cyCloseShop(u);
   });
   const closeBtn = document.getElementById("cityClose");
   if (closeBtn) closeBtn.onclick = cyClose;
@@ -4761,7 +4802,7 @@ document.addEventListener('keydown', function(e){ if (e.key === 'Escape') close(
    ②version.json 会被 Service Worker 的缓存优先策略存住，自愈拿到的永远是旧版本号、永远不触发。
    现在：带 b= 也照常核对；若已在最新版本化地址上仍是旧页面，再加一次性随机参数强刷（有会话级防循环）。 */
 (function () {
-var BUILD = "2026-12-07d";
+var BUILD = "2026-12-07e";
 function go(qs) { location.replace(location.pathname + qs + (location.hash || "")); }
 try {
 fetch("./version.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
