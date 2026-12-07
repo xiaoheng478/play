@@ -1,5 +1,5 @@
 /* 珩の虚拟娱乐城 · 离线缓存 */
-const CACHE = "heng-casino-v11";
+const CACHE = "heng-casino-v12";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -16,6 +16,11 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
+  /* version.json 是旧版自愈的版本号来源，绝不能吃缓存：永远走网络，失败才回退缓存 */
+  if (new URL(req.url).pathname.endsWith("/version.json")) {
+    e.respondWith(fetch(req, { cache: "no-store" }).catch(() => caches.match(req)));
+    return;
+  }
   if (req.mode === "navigate") {
     e.respondWith(
       fetch(req, { cache: "reload" }).then((res) => {

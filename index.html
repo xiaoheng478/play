@@ -417,7 +417,7 @@ radial-gradient(circle at 88% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 42%)
 <div id="startMain">
 <div class="start-title">🌃 珩の虚拟娱乐城</div>
 <p class="start-sub">五大玩法固定概率 · 理论返奖率 92–96% · 初始 500 币 · 双模式各自独立记账</p>
-<p class="start-sub" style="font-size:10.5px;color:#475569;margin-top:4px;">构建 2026-12-07c · 规则口径已全站对齐</p>
+<p class="start-sub" style="font-size:10.5px;color:#475569;margin-top:4px;">构建 2026-12-07d · 规则口径已全站对齐</p>
 <div id="resumeCard" class="resume-card hidden">
 <div>
 <div class="resume-title">📂 检测到上次存档</div>
@@ -4756,16 +4756,27 @@ document.addEventListener('keydown', function(e){ if (e.key === 'Escape') close(
 </script>
 
 <script>
-/* 旧版自愈：页面若与服务器版本不一致，自动跳到带版本参数的地址（绕过浏览器/Service Worker 里的旧副本） */
+/* 旧版自愈：页面若与服务器版本不一致，自动跳到带版本参数的地址（绕过浏览器/Service Worker 里的旧副本）
+   2026-12-07 修复两处失效：①旧逻辑只要地址带 b= 就不再检查，停在旧版本化地址的人永远等不到新版；
+   ②version.json 会被 Service Worker 的缓存优先策略存住，自愈拿到的永远是旧版本号、永远不触发。
+   现在：带 b= 也照常核对；若已在最新版本化地址上仍是旧页面，再加一次性随机参数强刷（有会话级防循环）。 */
 (function () {
-var BUILD = "2026-12-07c";
+var BUILD = "2026-12-07d";
+function go(qs) { location.replace(location.pathname + qs + (location.hash || "")); }
 try {
-if (location.search.indexOf("b=") >= 0) return;
 fetch("./version.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
 if (!j || !j.build || j.build === BUILD) return;
+var m = location.search.match(/[?&]b=([^&]*)/);
+var bVal = m ? decodeURIComponent(m[1]) : "";
+if (bVal === j.build) {
+var k2 = "auto_reload_hard_" + j.build;
+try { if (sessionStorage.getItem(k2)) return; sessionStorage.setItem(k2, "1"); } catch (e) {}
+go("?b=" + encodeURIComponent(j.build) + "&r=" + Date.now());
+return;
+}
 var key = "auto_reload_" + j.build;
 try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, "1"); } catch (e) {}
-location.replace(location.pathname + "?b=" + encodeURIComponent(j.build) + (location.hash || ""));
+go("?b=" + encodeURIComponent(j.build));
 }).catch(function () {});
 } catch (e) {}
 })();
