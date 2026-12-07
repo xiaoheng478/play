@@ -417,7 +417,7 @@ radial-gradient(circle at 88% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 42%)
 <div id="startMain">
 <div class="start-title">🌃 珩の虚拟娱乐城</div>
 <p class="start-sub">五大玩法固定概率 · 理论返奖率 92–96% · 初始 500 币 · 双模式各自独立记账</p>
-<p class="start-sub" style="font-size:10.5px;color:#475569;margin-top:4px;">构建 2026-12-07b · 规则口径已全站对齐</p>
+<p class="start-sub" style="font-size:10.5px;color:#475569;margin-top:4px;">构建 2026-12-07c · 规则口径已全站对齐</p>
 <div id="resumeCard" class="resume-card hidden">
 <div>
 <div class="resume-title">📂 检测到上次存档</div>
@@ -3907,6 +3907,9 @@ function cyInterior(sh) {
   return '<svg class="cy-scene" viewBox="0 0 320 120" preserveAspectRatio="none" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">' + s + '</svg>';
 }
 function cyRenderDetail() {
+  /* 详情页内的付费操作多直调本函数（不走 cyRender），顺手同步面板顶部余额，避免显示旧值 */
+  const balEl = document.getElementById("cityBal");
+  if (balEl && state.mode) balEl.textContent = cyFmt(state.balance);
   const sh = cyFindShop(cyDetailUid);
   if (!sh) { cyDetailUid = null; cyRender(); return; }
   const T = CY_TYPES[sh.type];
@@ -4755,7 +4758,7 @@ document.addEventListener('keydown', function(e){ if (e.key === 'Escape') close(
 <script>
 /* 旧版自愈：页面若与服务器版本不一致，自动跳到带版本参数的地址（绕过浏览器/Service Worker 里的旧副本） */
 (function () {
-var BUILD = "2026-12-07b";
+var BUILD = "2026-12-07c";
 try {
 if (location.search.indexOf("b=") >= 0) return;
 fetch("./version.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
