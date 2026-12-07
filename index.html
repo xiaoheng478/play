@@ -417,7 +417,7 @@ radial-gradient(circle at 88% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 42%)
 <div id="startMain">
 <div class="start-title">🌃 珩の虚拟娱乐城</div>
 <p class="start-sub">五大玩法固定概率 · 理论返奖率 92–96% · 初始 500 币 · 双模式各自独立记账</p>
-<p class="start-sub" style="font-size:10.5px;color:#475569;margin-top:4px;">构建 2026-12-07a · 规则口径已全站对齐</p>
+<p class="start-sub" style="font-size:10.5px;color:#475569;margin-top:4px;">构建 2026-12-07b · 规则口径已全站对齐</p>
 <div id="resumeCard" class="resume-card hidden">
 <div>
 <div class="resume-title">📂 检测到上次存档</div>
@@ -2731,7 +2731,7 @@ function txId() { return "t" + Date.now().toString(36) + "_" + (++__txSeq).toStr
 function txFix(raw) {
   if (!raw || typeof raw !== "object") return null;
   const amt = num(raw.amt, 0, -1e12, 1e12);
-  return {
+  const tx = {
     id: (typeof raw.id === "string" && raw.id.length >= 4 && raw.id.length <= 40) ? raw.id : txId(),
     mode: raw.mode === "survival" ? "survival" : "free",
     amt: Math.round(amt * 100) / 100,
@@ -2741,10 +2741,14 @@ function txFix(raw) {
     t: num(raw.t, 0, 0, 1e15),
     d: num(raw.d, 0, 0, 1e9)
   };
+  /* 修复 FAIL-2：保留交易前/后余额（旧存档无此字段时不强加） */
+  if (typeof raw.balBefore === "number" && isFinite(raw.balBefore)) tx.balBefore = Math.round(raw.balBefore * 100) / 100;
+  if (typeof raw.balAfter === "number" && isFinite(raw.balAfter)) tx.balAfter = Math.round(raw.balAfter * 100) / 100;
+  return tx;
 }
-function pushTx(amt, type, desc, refId) {
+function pushTx(amt, type, desc, refId, balBefore, balAfter) {
   if (!state.transactions) state.transactions = [];
-  const tx = txFix({ id: txId(), mode: state.mode || "free", amt: amt, type: type, desc: desc, ref: refId || "", t: Date.now(), d: (state.city ? cityData().day : (state.day || 1)) });
+  const tx = txFix({ id: txId(), mode: state.mode || "free", amt: amt, type: type, desc: desc, ref: refId || "", t: Date.now(), d: (state.city ? cityData().day : (state.day || 1)), balBefore: balBefore, balAfter: balAfter });
   state.transactions.unshift(tx);
   if (state.transactions.length > 200) state.transactions.length = 200;
   return tx;
@@ -2756,8 +2760,9 @@ function changeMoney(amount, type, desc, refId) {
   if (!state.mode) return { ok: false, err: "未开局" };
   const next = Math.round((state.balance + amt) * 100) / 100;
   if (amt < 0 && next < 0) return { ok: false, err: "余额不足", need: Math.abs(amt) };
+  const balBefore = state.balance;
   state.balance = next;
-  pushTx(amt, type, desc, refId);
+  pushTx(amt, type, desc, refId, balBefore, next);
   if (typeof state.bestBalance !== "number" || state.balance > state.bestBalance) state.bestBalance = state.balance;
   return { ok: true, amt: amt };
 }
@@ -2968,55 +2973,65 @@ function cyShopFix(raw) {
   const rev0 = num(raw.todayRev, 0, 0, 1e12);
   const cogs0 = num(raw.todayCogs, 0, 0, 1e12);
   const opex0 = num(raw.todayOpex, num(raw.todayCost, 0, 0, 1e12), 0, 1e12);
-  const sh = {
-    uid: (typeof raw.uid === "string" && raw.uid.length >= 4 && raw.uid.length <= 20) ? raw.uid : "s" + Math.random().toString(36).slice(2, 8),
-    type: type,
-    lv: Math.floor(num(raw.lv, 1, 1, 4)),
-    deco: Math.floor(num(raw.deco, 0, 0, 3)),
-    satisfy: num(raw.satisfy, type === "net" ? 62 : 72, 20, 100),
-    open: raw.open === false ? false : true,
-    todayRev: rev0,
-    todayCogs: cogs0,
-    todayOpex: opex0,
-    todayCost: rev0 === 0 && cogs0 === 0 && opex0 === 0 ? 0 : Math.round((cogs0 + opex0) * 100) / 100,
-    todayProfit: Math.round((rev0 - cogs0 - opex0) * 100) / 100,
-    todayTraffic: Math.floor(num(raw.todayTraffic, 0, 0, 1e6)),
-    cumRev: num(raw.cumRev, 0, 0, 1e12),
-    cumCogs: num(raw.cumCogs, 0, 0, 1e12),
-    cumOpex: num(raw.cumOpex, num(raw.cumCost, 0, 0, 1e12), 0, 1e12),
-    cumCost: num(raw.cumCogs, 0, 0, 1e12) + num(raw.cumOpex, num(raw.cumCost, 0, 0, 1e12), 0, 1e12),
-    invest: num(raw.invest, 0, 0, 1e12),
-    debt: num(raw.debt, 0, 0, 1e12),
-    ops: Math.floor(num(raw.ops, 0, 0, 1e9))
-  };
+  const cumCogs = num(raw.cumCogs, 0, 0, 1e12);
+  const cumOpex = num(raw.cumOpex, num(raw.cumCost, 0, 0, 1e12), 0, 1e12);
+  /* 修复 FAIL-1（根源）：原地规范化并返回同一对象。此前每次调用都新建店铺对象，
+     而 changeMoney→pushTx→cityData 的调用链会让扣款前取得的店铺引用瞬间失效，
+     扣款后的一切修改（采购/招聘/维修/升级…）都写进孤儿对象、永不生效。
+     现在先算好全部字段再写回 raw 本身，店铺引用在扣款前后始终有效。 */
+  const sh = raw;
+  sh.uid = (typeof raw.uid === "string" && raw.uid.length >= 4 && raw.uid.length <= 20) ? raw.uid : "s" + Math.random().toString(36).slice(2, 8);
+  sh.type = type;
+  sh.lv = Math.floor(num(raw.lv, 1, 1, 4));
+  sh.deco = Math.floor(num(raw.deco, 0, 0, 3));
+  sh.satisfy = num(raw.satisfy, type === "net" ? 62 : 72, 20, 100);
+  sh.open = raw.open === false ? false : true;
+  sh.todayRev = rev0;
+  sh.todayCogs = cogs0;
+  sh.todayOpex = opex0;
+  sh.todayCost = rev0 === 0 && cogs0 === 0 && opex0 === 0 ? 0 : Math.round((cogs0 + opex0) * 100) / 100;
+  sh.todayProfit = Math.round((rev0 - cogs0 - opex0) * 100) / 100;
+  sh.todayTraffic = Math.floor(num(raw.todayTraffic, 0, 0, 1e6));
+  sh.cumRev = num(raw.cumRev, 0, 0, 1e12);
+  sh.cumCogs = cumCogs;
+  sh.cumOpex = cumOpex;
+  sh.cumCost = cumCogs + cumOpex;
+  sh.invest = num(raw.invest, 0, 0, 1e12);
+  sh.debt = num(raw.debt, 0, 0, 1e12);
+  sh.ops = Math.floor(num(raw.ops, 0, 0, 1e9));
   if (type === "tea") {
-    sh.inv = {};
-    T.mats.forEach(function (m) { sh.inv[m.id] = num(raw.inv && raw.inv[m.id], 0, 0, 9999); });
-    sh.prices = {};
-    T.goods.forEach(function (g) { sh.prices[g.id] = num(raw.prices && raw.prices[g.id], g.ref, 3, 99); });
+    const inv = {};
+    T.mats.forEach(function (m) { inv[m.id] = num(raw.inv && raw.inv[m.id], 0, 0, 9999); });
+    sh.inv = inv;
+    const prices = {};
+    T.goods.forEach(function (g) { prices[g.id] = num(raw.prices && raw.prices[g.id], g.ref, 3, 99); });
+    sh.prices = prices;
     sh.stock = {};
     sh.devices = [];
   } else if (type === "net") {
-    sh.devices = [];
+    const devices = [];
     if (Array.isArray(raw.devices)) {
       raw.devices.slice(0, 40).forEach(function (d) {
         if (!d || typeof d !== "object") return;
-        sh.devices.push({ lv: Math.floor(num(d.lv, 1, 1, 3)), dur: num(d.dur, 100, 0, 100) });
+        devices.push({ lv: Math.floor(num(d.lv, 1, 1, 3)), dur: num(d.dur, 100, 0, 100) });
       });
     }
-    if (!sh.devices.length) {
+    if (!devices.length) {
       const n = Math.floor(num(raw.machines, T.initDevices, 2, 40));
       const bkn = Math.floor(num(raw.broken, 0, 0, n));
-      for (let i = 0; i < n; i++) sh.devices.push({ lv: 1, dur: i < bkn ? 0 : 100 });
+      for (let i = 0; i < n; i++) devices.push({ lv: 1, dur: i < bkn ? 0 : 100 });
     }
+    sh.devices = devices;
     sh.prices = { net: num(raw.prices && raw.prices.net, T.initPrice.net, 1, 60) };
     sh.inv = {};
     sh.stock = {};
   } else {
-    sh.stock = {};
-    T.goods.forEach(function (g) { sh.stock[g.id] = num(raw.stock && raw.stock[g.id], 0, 0, 9999); });
-    sh.prices = {};
-    T.goods.forEach(function (g) { sh.prices[g.id] = num(raw.prices && raw.prices[g.id], g.ref, 0.5, 99); });
+    const stock = {};
+    T.goods.forEach(function (g) { stock[g.id] = num(raw.stock && raw.stock[g.id], 0, 0, 9999); });
+    sh.stock = stock;
+    const prices = {};
+    T.goods.forEach(function (g) { prices[g.id] = num(raw.prices && raw.prices[g.id], g.ref, 0.5, 99); });
+    sh.prices = prices;
     sh.inv = {};
     sh.devices = [];
   }
@@ -3614,11 +3629,14 @@ function cyUpDevice(uid, idx) {
   if (state.balance < cost) return cyToast("余额不足，升级设备需要 " + cost);
   const m = changeMoney(-cost, "upgrade", "网咖设备升级 Lv." + (d.lv + 1), sh.uid);
   if (!m.ok) return cyToast("升级失败：" + m.err);
-  d.lv += 1;
+  /* 设备对象会被规范化重建，扣款后须按下标重新取得，不能用扣款前的引用 */
+  const d2 = sh.devices[Number(idx)];
+  if (!d2) return;
+  d2.lv += 1;
   sh.invest += cost;
-  cyPushTx("设备升级 Lv." + d.lv, -cost, "cost");
+  cyPushTx("设备升级 Lv." + d2.lv, -cost, "cost");
   saveState(); updateAllUI(); cyRenderDetail();
-  cyToast("设备升级到 Lv." + d.lv + "（收费系数 +10%）");
+  cyToast("设备升级到 Lv." + d2.lv + "（收费系数 +10%）");
 }
 function cyToggleOpen(uid) {
   const sh = cyFindShop(uid);
@@ -3823,8 +3841,12 @@ function cyRenderFin() {
   const hasBak = (function () { try { return !!localStorage.getItem(SAVE_BAK_KEY); } catch (e) { return false; } })();
   html += '<div class="cy-panel"><div class="cy-h">存档与备份</div>' +
     '<div class="cy-sub">存档版本 schema ' + (state.schema || SAVE_SCHEMA) + ' · 双模式独立保存（自由 / 生存各自钱包与店铺）· 数据以存档槽为准。</div>' +
-    '<button class="cy-btn' + (hasBak ? "" : " off") + ' wide" style="height:34px;margin-top:8px;font-size:11.5px;" data-a="restore">' + (hasBak ? "从升级前自动备份恢复" : "无可用备份") + '</button>' +
-    '<div class="cy-sub" style="margin-top:6px;color:#7d93a1;">备份在首次升级到 v4 时自动写入，恢复后需二次确认，随后页面会自动重载。</div></div>';
+    '<div style="display:flex;gap:6px;margin-top:8px;">' +
+    '<button class="cy-btn" style="flex:1;height:34px;font-size:11.5px;" data-a="backupnow">💾 立即备份</button>' +
+    '<button class="cy-btn" style="flex:1;height:34px;font-size:11.5px;" data-a="export">📤 导出存档</button>' +
+    '<button class="cy-btn" style="flex:1;height:34px;font-size:11.5px;" data-a="import">📥 导入存档</button></div>' +
+    '<button class="cy-btn' + (hasBak ? "" : " off") + ' wide" style="height:34px;margin-top:8px;font-size:11.5px;" data-a="restore">' + (hasBak ? "从备份恢复" : "无可用备份") + '</button>' +
+    '<div class="cy-sub" style="margin-top:6px;color:#7d93a1;">「立即备份」把当前进度存为备份；「导出存档」下载为文件，可换设备保存；「导入存档」选回导出的文件即可恢复。恢复与导入都需二次确认，完成后页面会自动重载。</div></div>';
   html += '<div class="cy-panel"><div class="cy-h"><span>交易流水</span><span style="font-size:10px;font-weight:700;color:#7d93a1;">' + (state.transactions || []).length + ' 笔</span></div>';
   if (!list.length) html += '<div class="cy-sub">还没有交易记录。先去博彩或开一天店。</div>';
   else {
@@ -3832,8 +3854,9 @@ function cyRenderFin() {
       const amt = x.amt;
       const col = amt > 0 ? "#6ee7b7" : (amt < 0 ? "#fda4af" : "#94a3b8");
       const tag = TX_TYPES[x.type] || "其他";
+      const balTxt = (typeof x.balAfter === "number") ? ' · 余额 ' + cyMoney(x.balAfter) : '';
       html += '<div class="cy-tx"><div class="cy-tx-l"><div class="cy-tx-t">' + tag + ' · ' + (x.desc || "—") + '</div>' +
-        '<div class="cy-tx-d">第 ' + (x.d || 1) + ' 天 · ' + (x.mode === "survival" ? "生存" : "自由") + ' · ' + x.id.slice(-6) + '</div></div>' +
+        '<div class="cy-tx-d">第 ' + (x.d || 1) + ' 天 · ' + (x.mode === "survival" ? "生存" : "自由") + ' · ' + x.id.slice(-6) + balTxt + '</div></div>' +
         '<div class="cy-tx-a" style="color:' + col + ';">' + (amt > 0 ? "+" : "") + cyMoney(amt) + '</div></div>';
     });
   }
@@ -4014,11 +4037,76 @@ function cyOpenPick() {
 }
 function cyClosePick() { document.getElementById("cityPickSheet").classList.add("hidden"); }
 
+/* 修复 FAIL-3：手动备份 / 导出 / 导入（此前仅迁移时自动备份一次，v5 玩家无任何备份途径） */
+function cyBackupNow() {
+  let raw = null;
+  try { raw = localStorage.getItem(STORAGE_KEY); } catch (e) { raw = null; }
+  if (!raw) return cyToast("当前还没有存档可备份");
+  try { localStorage.setItem(SAVE_BAK_KEY, raw); } catch (e) { return cyToast("备份失败：" + (e && e.message ? e.message : "写入错误")); }
+  cyToast("已备份当前存档，可随时从备份恢复");
+  cyRender();
+}
+function cyExportSave() {
+  let raw = null;
+  try { raw = localStorage.getItem(STORAGE_KEY); } catch (e) { raw = null; }
+  if (!raw) return cyToast("当前还没有存档可导出");
+  try {
+    const blob = new Blob([raw], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "heng-casino-save.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    cyToast("存档已导出为文件，请妥善保存");
+  } catch (e) { cyToast("导出失败：" + (e && e.message ? e.message : "浏览器不支持")); }
+}
+let cyPendingImport = null;
+function cyImportSavePick() {
+  if (cyPendingImport) {
+    if (!cyConfirm("import", "确认导入存档并覆盖当前进度？")) return;
+    const text = cyPendingImport;
+    cyPendingImport = null;
+    try { localStorage.setItem(STORAGE_KEY, text); } catch (e) { return cyToast("导入失败：" + (e && e.message ? e.message : "写入错误")); }
+    cyToast("存档已导入，正在重新载入…");
+    setTimeout(function () { location.reload(); }, 700);
+    return;
+  }
+  let inp = document.getElementById("cyImportFile");
+  if (!inp) {
+    inp = document.createElement("input");
+    inp.type = "file";
+    inp.id = "cyImportFile";
+    inp.accept = ".json,application/json";
+    inp.style.display = "none";
+    inp.addEventListener("change", function () {
+      const f = inp.files && inp.files[0];
+      inp.value = "";
+      if (!f) return;
+      const rd = new FileReader();
+      rd.onload = function () {
+        let parsed = null;
+        try { parsed = JSON.parse(String(rd.result || "")); } catch (e) { parsed = null; }
+        if (!parsed || typeof parsed !== "object" || !(typeof parsed.schema === "number" || parsed.slots || parsed.city || typeof parsed.balance === "number")) {
+          return cyToast("这不是有效的存档文件");
+        }
+        cyPendingImport = String(rd.result);
+        cyConfirm("import", "已读取存档，确认导入并覆盖当前进度？");
+      };
+      rd.onerror = function () { cyToast("读取文件失败"); };
+      rd.readAsText(f);
+    });
+    document.body.appendChild(inp);
+  }
+  inp.click();
+}
 function cyRestoreBackup() {
   let raw = null;
   try { raw = localStorage.getItem(SAVE_BAK_KEY); } catch (e) { raw = null; }
   if (!raw) return cyToast("没有可用备份");
-  if (!cyConfirm("restore", "确认用升级前的备份覆盖当前存档？当前进度会丢失")) return;
+  if (!cyConfirm("restore", "确认用备份覆盖当前存档？当前进度会丢失")) return;
   try { localStorage.setItem(STORAGE_KEY, raw); } catch (e) { return cyToast("恢复失败：" + (e && e.message ? e.message : "写入错误")); }
   cyToast("备份已恢复，正在重新载入…");
   setTimeout(function () { location.reload(); }, 700);
@@ -4071,6 +4159,9 @@ function cityBoot() {
     else if (a === "updev") cyUpDevice(u, i);
     else if (a === "mach") cyAddMachine(u);
     else if (a === "restore") cyRestoreBackup();
+    else if (a === "backupnow") cyBackupNow();
+    else if (a === "export") cyExportSave();
+    else if (a === "import") cyImportSavePick();
     else if (a === "open") cyToggleOpen(u);
   });
   const closeBtn = document.getElementById("cityClose");
@@ -4664,7 +4755,7 @@ document.addEventListener('keydown', function(e){ if (e.key === 'Escape') close(
 <script>
 /* 旧版自愈：页面若与服务器版本不一致，自动跳到带版本参数的地址（绕过浏览器/Service Worker 里的旧副本） */
 (function () {
-var BUILD = "2026-12-07a";
+var BUILD = "2026-12-07b";
 try {
 if (location.search.indexOf("b=") >= 0) return;
 fetch("./version.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
